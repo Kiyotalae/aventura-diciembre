@@ -1,0 +1,2684 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05040c">
+<title>🌆 Casa Cyber</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;position:fixed;inset:0;background:#120a26;color:#fff;
+  touch-action:none;overscroll-behavior:none;font-family:ui-rounded,"Nunito","Segoe UI",system-ui,-apple-system,sans-serif}
+#game{position:fixed;inset:0;width:100vw;height:100dvh;display:block;touch-action:none}
+#touch-layer{position:fixed;inset:0;z-index:5;touch-action:none}
+textarea,input{-webkit-user-select:text;user-select:text;touch-action:manipulation}
+button{font-family:inherit;touch-action:manipulation;cursor:pointer}
+
+/* Joystick */
+#joy{position:fixed;z-index:6;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;background:rgba(255,255,255,.14);
+  border:2px solid rgba(255,255,255,.45);display:none;pointer-events:none}
+#joy-knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 2px 10px rgba(0,0,0,.3)}
+
+/* HUD */
+#hud{position:fixed;top:0;left:0;right:0;z-index:7;pointer-events:none;text-align:center;
+  padding:calc(8px + env(safe-area-inset-top)) 12px 0}
+#hud-top{display:inline-block;background:rgba(20,10,45,.55);border-radius:999px;padding:6px 16px;font-weight:800;font-size:17px;letter-spacing:1px;backdrop-filter:blur(4px)}
+#hud-top:empty,#hud-hint:empty{display:none}
+#hud-hint{margin:6px auto 0;display:table;background:rgba(255,255,255,.88);color:#3a1d5c;border-radius:999px;padding:4px 14px;font-weight:700;font-size:13px}
+#toast{position:fixed;left:50%;top:22%;transform:translate(-50%,-10px);z-index:30;background:rgba(20,10,45,.9);border:2px solid #ffd54a;color:#fff;
+  padding:10px 20px;border-radius:16px;font-weight:800;font-size:17px;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;text-align:center;max-width:86vw}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#guide{position:fixed;z-index:7;left:0;top:0;display:none;pointer-events:none;text-align:center;width:90px;margin:-45px 0 0 -45px;color:#ff4466;font-weight:900;text-shadow:0 0 8px #ff0033,0 0 2px #000}
+#guide-arrow{font-size:44px;line-height:1;animation:pulse .6s infinite alternate}
+#guide-txt{font-size:13px;color:#fff;background:rgba(120,0,20,.75);border-radius:8px;padding:1px 6px;display:inline-block}
+
+/* Botones de acción */
+#actions{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));z-index:8;
+  display:flex;flex-direction:row-reverse;flex-wrap:wrap-reverse;gap:12px;max-width:220px;justify-content:flex-start}
+.act{width:94px;height:94px;border-radius:50%;border:3px solid rgba(255,255,255,.85);background:rgba(255,105,180,.78);color:#fff;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;box-shadow:0 6px 16px rgba(0,0,0,.35);padding:0}
+.act b{font-size:34px;line-height:1.05;font-weight:400}
+.act span{font-size:11.5px;line-height:1.1;max-width:84px;overflow:hidden}
+.act:active,.act.down{transform:scale(.9);filter:brightness(1.25)}
+.act.blue{background:rgba(70,150,255,.8)}
+.act.red{background:rgba(220,30,60,.85);border-color:#ff9aa8}
+.act.dark{background:rgba(60,20,90,.88)}
+.act.gold{background:rgba(240,170,20,.9)}
+@media (max-height:460px){.act{width:76px;height:76px}.act b{font-size:27px}#actions{max-width:270px}}
+
+/* Overlays */
+.overlay{position:fixed;inset:0;z-index:20;display:none;padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom))}
+.overlay.on{display:flex}
+.overlay.center{align-items:center;justify-content:center}
+.overlay.dim{background:rgba(12,6,30,.72);backdrop-filter:blur(3px)}
+.overlay.solid{background:#1b1035}
+.overlay.passthru{pointer-events:none;flex-direction:column;justify-content:space-between;align-items:center;z-index:9}
+.overlay.passthru>*{pointer-events:auto}
+#fade{position:fixed;inset:0;background:#000;z-index:50;opacity:0;pointer-events:none;transition:opacity .35s}
+#fade.on{opacity:1;pointer-events:auto}
+.scroll{overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.scrollx{overflow-x:auto;touch-action:pan-x;-webkit-overflow-scrolling:touch}
+
+.card{background:linear-gradient(160deg,#fff,#ffe9f6);color:#3a1d5c;border-radius:24px;padding:20px;width:min(560px,100%);max-height:100%;
+  box-shadow:0 20px 60px rgba(0,0,0,.5);text-align:center}
+.card.gold{background:linear-gradient(160deg,#fffbe6,#ffe08a);border:4px solid #f0b400}
+.card h2{margin:4px 0 12px}.card h3{margin:10px 0 4px}
+.card hr{border:none;border-top:2px dashed rgba(90,40,130,.25);margin:14px 0}
+.btn{display:block;width:100%;margin:8px 0;padding:14px 16px;border:none;border-radius:16px;background:linear-gradient(135deg,#ff6fb5,#b06bff);color:#fff;
+  font-size:17px;font-weight:800;box-shadow:0 5px 0 rgba(0,0,0,.18)}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.btn.big{font-size:21px;padding:17px 20px}
+.btn.red{background:linear-gradient(135deg,#ff1744,#8e0020);box-shadow:0 0 22px rgba(255,0,60,.6)}
+.btn.gold{background:linear-gradient(135deg,#ffc107,#ff8f00)}
+.btn.ghost{background:rgba(90,40,130,.14);color:inherit;box-shadow:none;font-size:15px}
+.btn:disabled{opacity:.45}
+.tiny{font-size:12.5px;opacity:.8;line-height:1.5}
+.input{width:100%;border:2px solid #d9b8ff;border-radius:14px;padding:12px;font-size:16px;font-family:inherit;background:#fff;color:#3a1d5c;resize:none}
+.tool{border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.14);color:#fff;border-radius:14px;padding:9px 12px;font-size:16px;font-weight:800;
+  display:inline-flex;flex-direction:column;align-items:center;gap:1px;flex:0 0 auto}
+.tool small{font-size:9.5px;font-weight:600;opacity:.85}
+.tool.on{background:#ff6fb5;border-color:#fff}
+
+/* Inicio */
+.start-box{text-align:center;max-width:440px;padding:20px}
+.start-emoji{font-size:84px;animation:bob 1.6s ease-in-out infinite}
+.start-box h1{margin:6px 0;font-size:32px;text-shadow:0 3px 0 #b06bff}
+#ov-start{background:radial-gradient(circle at 50% 30%,#4a2a8a,#120a26)}
+@keyframes bob{50%{transform:translateY(-12px) rotate(4deg)}}
+@keyframes pulse{to{transform:scale(1.18)}}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.shake{animation:shake .35s}
+
+/* Mascotas */
+.pets-top{background:rgba(20,10,45,.7);border-radius:999px;padding:8px 18px;font-weight:800;font-size:15px;margin-top:4px}
+.pets-bottom{width:min(620px,100%);background:rgba(20,10,45,.82);border-radius:22px;padding:10px;backdrop-filter:blur(4px)}
+.tools{display:flex;gap:8px;justify-content:center;margin-bottom:8px;flex-wrap:wrap}
+.tools .tool{flex-direction:row}
+#pet-cards{display:flex;gap:8px}
+.pet-card{flex:1;background:rgba(255,255,255,.12);border-radius:16px;padding:8px 6px;text-align:center;min-width:0}
+.pet-card .pc-name{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pet-card .pc-desc{font-size:11px;opacity:.75}
+.bar{height:12px;border-radius:999px;background:rgba(255,255,255,.2);overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff6fb5,#ffd54a);transition:width .25s}
+.pet-card .btn{margin:0;padding:8px 4px;font-size:13px;border-radius:12px}
+
+/* Pintura */
+#paint-ui{display:flex;flex-direction:column;width:100%;height:100%;gap:8px}
+#paint-head{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:18px}
+#paint-wrap{flex:1;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center}
+#paint-canvas{background:#fffaf2;border-radius:14px;box-shadow:0 0 0 4px #ffd54a,0 10px 30px rgba(0,0,0,.5);touch-action:none}
+#paint-tools{display:flex;flex-direction:column;gap:7px}
+#paint-tools .row{display:flex;gap:7px;justify-content:center;flex-wrap:nowrap;padding:2px}
+#paint-tools .row.scrollx{justify-content:flex-start;scrollbar-width:none;padding:5px 4px}
+#paint-tools .row.scrollx::-webkit-scrollbar{display:none}
+#paint-tools .row.fill .tool{flex:1 1 0;min-width:0;padding:8px 2px}
+.sw{width:38px;height:38px;border-radius:50%;border:3px solid rgba(255,255,255,.5);flex:0 0 auto;padding:0}
+.sw.on{border-color:#fff;transform:scale(1.18);box-shadow:0 0 12px currentColor}
+.stk{font-size:24px;padding:4px 9px}
+#paint-save{margin:0}
+@media (orientation:landscape) and (max-height:600px){
+  #paint-ui{flex-direction:row;flex-wrap:wrap}
+  #paint-head{position:absolute;right:14px;top:8px;z-index:2}
+  #paint-head span{display:none}
+  #paint-wrap{height:100%}
+  #paint-tools{width:330px;justify-content:center;padding-top:44px}
+  #paint-tools .row{flex-wrap:wrap}
+}
+
+/* Oráculo */
+.q-prog{font-size:13px;font-weight:800;color:#b06bff;letter-spacing:1px}
+.q-text{font-size:21px;font-weight:800;margin:10px 0 14px}
+.q-opt{background:#fff;color:#3a1d5c;border:2px solid #e2c8ff;box-shadow:0 4px 0 #e2c8ff}
+.q-opt.ok{background:#c9ffd8;border-color:#3ddc84}
+.q-msg{min-height:22px;font-weight:700;color:#ff3d8b}
+
+/* Cofre */
+.envelope{font-size:110px;animation:bob 1.2s ease-in-out infinite;cursor:pointer}
+.letter{background:#fffdf5;border-radius:14px;padding:18px;text-align:left;font-size:16.5px;line-height:1.6;white-space:pre-wrap;min-height:160px;
+  box-shadow:inset 0 0 0 2px #f3d9a4;font-family:Georgia,"Times New Roman",serif;color:#4a2b12;animation:unfold .6s ease-out}
+@keyframes unfold{from{transform:perspective(700px) rotateX(-80deg);opacity:0;transform-origin:top}to{transform:perspective(700px) rotateX(0);opacity:1;transform-origin:top}}
+.coupons{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px;margin:12px 0}
+.coupon{perspective:800px;height:150px;cursor:pointer}
+.coupon-in{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.3,1.4,.5,1)}
+.coupon.flip .coupon-in{transform:rotateY(180deg)}
+.coupon:not(.flip):hover .coupon-in{transform:rotateY(18deg) rotateX(6deg)}
+.cf,.cb{position:absolute;inset:0;border-radius:16px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;padding:10px;font-weight:800;border:3px dashed rgba(255,255,255,.8)}
+.cf{background:linear-gradient(135deg,#ff6fb5,#ffb347);color:#fff;font-size:15px}
+.cf b{font-size:44px;font-weight:400}
+.cb{background:linear-gradient(135deg,#7a6cff,#22c7e0);color:#fff;transform:rotateY(180deg);font-size:13.5px;line-height:1.35}
+.cb strong{font-size:15.5px;margin-bottom:4px}
+
+/* Cuenta regresiva */
+#ov-countdown{justify-content:flex-end}
+.cd-box{width:min(560px,100%);background:rgba(15,6,40,.8);border:2px solid #b06bff;border-radius:24px;padding:16px;text-align:center;
+  box-shadow:0 0 40px rgba(176,107,255,.6);backdrop-filter:blur(4px)}
+.cd-title{font-weight:900;font-size:19px;margin-bottom:10px;text-shadow:0 0 12px #b06bff}
+#cd-clock{display:flex;justify-content:center;align-items:flex-start;gap:6px}
+#cd-clock>div{background:linear-gradient(180deg,#2b1560,#120a26);border:2px solid #7a6cff;border-radius:14px;padding:8px 4px;min-width:66px}
+#cd-clock b{display:block;font-size:36px;font-variant-numeric:tabular-nums;line-height:1;color:#ffd54a;text-shadow:0 0 14px rgba(255,213,74,.7)}
+#cd-clock span{font-size:11px;opacity:.8;font-weight:700}
+#cd-clock i{font-style:normal;font-size:30px;font-weight:900;padding-top:8px;animation:pulse .5s infinite alternate}
+#cd-msg{margin:10px 0 4px;font-size:14px;font-weight:700;line-height:1.4}
+
+/* Intro 31 */
+#ov-intro31{background:radial-gradient(circle at 50% 40%,rgba(90,0,15,.55),rgba(0,0,0,.94));z-index:21}
+.intro-box{max-width:560px;text-align:center;padding:10px}
+.intro-heart{font-size:64px;animation:beat 1s infinite}
+@keyframes beat{0%,28%,100%{transform:scale(1)}10%{transform:scale(1.3)}20%{transform:scale(1.15)}}
+#intro-text{font-size:19px;line-height:1.6;font-weight:700;color:#ffd7dc;text-shadow:0 0 10px #ff0033,0 0 28px #ff0033;min-height:190px;margin:14px 0}
+#intro-go{letter-spacing:2px;animation:pulse2 .7s infinite alternate}
+@keyframes pulse2{to{transform:scale(1.04);box-shadow:0 0 40px rgba(255,0,60,.95)}}
+
+/* Final */
+.final-msg{font-size:17px;line-height:1.6;white-space:pre-wrap;text-align:left;font-family:Georgia,serif;color:#4a2b12}
+.final-ans{text-align:left;background:rgba(255,255,255,.65);border-radius:14px;padding:10px 12px;margin:8px 0;font-size:14.5px}
+.final-ans b{display:block;color:#a05a00}
+.final-gift{background:linear-gradient(135deg,#ff6fb5,#ff8f00);color:#fff;border-radius:18px;padding:16px;margin:12px 0;font-weight:800;box-shadow:0 0 30px rgba(255,160,0,.7)}
+.final-gift b{font-size:46px;display:block;font-weight:400}
+.final-gift strong{font-size:21px;display:block}
+#admin-preview img{max-width:100%;border-radius:12px;margin-top:8px;border:4px solid #f0b400;image-rendering:auto;min-width:220px}
+
+/* ---------- Mejoras: avatar, pintura x3, escáner, cuarto 2D, visor ---------- */
+#avatar-chip{position:fixed;z-index:7;right:calc(10px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));width:46px;height:46px;border-radius:50%;
+  border:3px solid #fff;background:#2b1560;box-shadow:0 3px 10px rgba(0,0,0,.4);display:none;pointer-events:none;object-fit:cover}
+.btn.green{background:linear-gradient(135deg,#1ed760,#0c8f3d);text-decoration:none;text-align:center}
+#paint-prompt{background:linear-gradient(135deg,#ff6fb5,#b06bff);border-radius:14px;padding:8px 12px;font-weight:800;font-size:16px;text-align:center}
+
+#scan-pad{position:relative;width:150px;height:190px;margin:14px auto;border-radius:75px/95px;border:5px solid #7a6cff;overflow:hidden;touch-action:none;cursor:pointer;
+  background:repeating-radial-gradient(ellipse at 50% 62%,#1b1035 0 5px,#3ddcff 5px 7px);box-shadow:0 0 26px #7a6cff;animation:pulse 1s infinite alternate}
+#scan-pad.on{border-color:#3dff8f;box-shadow:0 0 44px #3dff8f;animation:none;transform:scale(.96)}
+.scan-laser{position:absolute;left:0;right:0;height:7px;background:#3dff8f;box-shadow:0 0 18px 7px #3dff8f;top:0;opacity:0}
+#scan-pad.on .scan-laser{opacity:1;animation:laser .7s linear infinite alternate}
+@keyframes laser{from{top:0}to{top:calc(100% - 7px)}}
+.scan-pct{font-size:30px;font-weight:900;color:#7a6cff;font-variant-numeric:tabular-nums}
+.pred{font-size:21px;font-weight:800;line-height:1.45;min-height:120px;margin:14px 0;color:#5a2d9c}
+
+.overlay.room{padding:0;background:#05040c;z-index:19}
+#room-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#room-hint{position:absolute;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);background:rgba(20,10,45,.75);border:1px solid #b06bff;
+  border-radius:999px;padding:6px 16px;font-weight:800;font-size:14px;pointer-events:none;white-space:nowrap;transition:opacity .6s}
+#room-dialog{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,4,12,.7);padding:16px}
+#room-dialog.on{display:flex}
+
+#ov-view{background:rgba(5,4,12,.96);z-index:60;flex-direction:column;gap:12px}
+#view-img{max-width:100%;max-height:calc(100dvh - 130px);min-width:min(86vw,480px);border-radius:14px;border:5px solid #f0b400;background:#fffaf2;image-rendering:auto}
+#view-msg{font-weight:700;text-align:center}
+#view-close{width:auto;padding:12px 34px}
+#admin-preview img{display:block;margin:8px auto 0}
+
+/* ---------- Segundo lugar: lluvia de cartas y Vacío ---------- */
+.overlay.sky{padding:0;background:transparent;z-index:19}
+#fp-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#sky-hud{position:absolute;left:0;right:0;top:calc(8px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 10px}
+#sky-hud>*{pointer-events:auto}
+#sky-count{background:rgba(20,10,45,.6);border-radius:999px;padding:6px 16px;font-weight:800;font-size:15px;backdrop-filter:blur(4px)}
+#sky-void{display:none;border:2px solid #fff;border-radius:999px;padding:11px 22px;font-weight:900;font-size:16px;color:#fff;background:linear-gradient(135deg,#7a6cff,#22e0ff);box-shadow:0 0 22px rgba(160,220,255,.95);animation:pulse .8s infinite alternate}
+#sky-down{position:fixed;left:calc(10px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));font-size:13px;padding:8px 12px;background:rgba(20,10,45,.7)}
+#held-ui{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:none;justify-content:center;align-items:center;gap:10px;padding:0 12px}
+#held-ui.on{display:flex}
+#held-ui .tool{font-size:20px;padding:10px 16px;background:rgba(20,10,45,.75)}
+#held-ui .btn{width:auto;margin:0;padding:12px 24px}
+#sys{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:16px;pointer-events:none}
+#sys.on{display:flex}
+.sys-win{pointer-events:auto;position:relative;width:min(540px,100%);max-height:92%;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;touch-action:pan-y;background:rgba(4,10,22,.88);border:1.5px solid #cdf3ff;
+  box-shadow:0 0 18px rgba(120,220,255,.8),inset 0 0 26px rgba(120,220,255,.16);color:#eafaff;padding:16px 16px 14px;font-family:"Segoe UI",system-ui,sans-serif;animation:sysopen .38s ease-out}
+.sys-win:before,.sys-win:after{content:"";position:absolute;width:16px;height:16px;border:3px solid #fff;filter:drop-shadow(0 0 5px #5fd8ff)}
+.sys-win:before{left:0;top:0;border-right:none;border-bottom:none}
+.sys-win:after{right:0;bottom:0;border-left:none;border-top:none}
+.sys-win.out{animation:sysclose .3s ease-in forwards}
+.sys-title{color:#9fe8ff;font-weight:800;letter-spacing:2px;text-align:center;border-bottom:1px solid rgba(160,230,255,.45);padding-bottom:8px;margin-bottom:10px;text-shadow:0 0 8px #5fd8ff;font-size:15px}
+.sys-body{white-space:pre-wrap;line-height:1.65;font-size:16.5px;min-height:56px;text-shadow:0 0 6px rgba(160,230,255,.45)}
+.sys-img{max-width:100%;max-height:32vh;display:block;margin:12px auto 2px;border:1px solid #cdf3ff;box-shadow:0 0 14px rgba(120,220,255,.6);background:#fffaf2}
+.sys-ask{display:none}
+.sys-ask.on{display:block;animation:sysopen .3s ease-out}
+.sys-q{margin-top:14px;color:#9fe8ff;font-weight:800;text-align:center;letter-spacing:1px}
+.sys-in{width:100%;background:rgba(0,0,0,.6);border:1px solid #7fdcff;color:#fff;font-size:16px;line-height:1.4;padding:10px;font-family:inherit;resize:none;margin-top:8px;border-radius:0;outline:none}
+.sys-in:focus{box-shadow:0 0 12px rgba(120,220,255,.7)}
+.sys-btn{display:block;width:100%;margin-top:8px;padding:12px;background:rgba(120,220,255,.14);border:1px solid #cdf3ff;color:#eafaff;font-weight:800;font-size:15px;letter-spacing:1px}
+.sys-btn:active{background:rgba(120,220,255,.35)}
+.sys-btn.ghost{border-color:rgba(190,240,255,.3);color:rgba(230,250,255,.65);font-weight:600;background:transparent}
+.sys-note{min-height:18px;font-size:13px;color:#ffb3c7;text-align:center;margin-top:6px}
+@keyframes sysopen{from{transform:scaleY(.04);opacity:0}to{transform:scaleY(1);opacity:1}}
+@keyframes sysclose{to{transform:scaleY(.04);opacity:0}}
+
+.sys-win::-webkit-scrollbar{display:none}
+
+/* ---------- Lobby en tiempo real y Muro ---------- */
+#gt-chip{display:none;margin:6px auto 0;width:max-content;max-width:94vw;background:rgba(10,12,30,.5);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:999px;
+  padding:3px 12px;font-size:12px;font-weight:700;letter-spacing:.3px;backdrop-filter:blur(4px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.row3 .btn{margin:0;padding:10px 4px;font-size:13px}
+#sys.low{align-items:flex-end;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+.sys-win.mini{background:rgba(2,8,20,.78);animation:none}
+.sys-voz{color:#9fe8ff;font-weight:900;letter-spacing:2px;margin-bottom:6px;text-shadow:0 0 8px #5fd8ff}
+#fp-canvas.shake{animation:tiembla .09s linear infinite}
+@keyframes tiembla{0%{transform:translate(0,0)}25%{transform:translate(-7px,5px)}50%{transform:translate(6px,-6px)}75%{transform:translate(-5px,-4px)}100%{transform:translate(4px,6px)}}
+
+#sky-resume{display:none;border:2px solid #ffe9a8;border-radius:999px;padding:10px 20px;font-weight:900;font-size:15px;color:#2a1a00;background:linear-gradient(135deg,#ffe08a,#ffb347);box-shadow:0 0 18px rgba(255,210,120,.9)}
+
+.nota{background:#fff8ec;color:#4a2b3a;border-radius:6px;padding:18px 18px 12px;margin:12px 0;box-shadow:0 6px 18px rgba(0,0,0,.35);transform:rotate(-1.2deg);background-image:repeating-linear-gradient(transparent 0 31px,rgba(120,90,60,.14) 31px 32px)}
+.nota p{font-family:'Segoe Script','Bradley Hand','Comic Sans MS',cursive;font-size:19px;line-height:32px;margin:0;white-space:pre-wrap}
+.nota span{display:block;text-align:right;font-family:'Segoe Script','Bradley Hand','Comic Sans MS',cursive;color:#e0569a;margin-top:6px}
+
+#zoom-ui{position:fixed;z-index:7;right:calc(12px + env(safe-area-inset-right));top:calc(64px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px}
+#zoom-ui button{width:42px;height:42px;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:rgba(20,10,45,.6);color:#fff;font-size:18px;line-height:1;padding:0;backdrop-filter:blur(4px)}
+#zoom-ui button:active{background:rgba(120,90,220,.8)}
+#zoom-ui button{position:relative}
+#musica-btn.off{opacity:.65;border-color:rgba(255,255,255,.4)}
+#buzon-btn{display:none}
+#buzon-btn.on{display:block}
+#buzon-dot{display:none;position:absolute;top:-3px;right:-3px;width:14px;height:14px;border-radius:50%;background:#ff3d7f;border:2px solid #fff;animation:latido 1s infinite}
+#buzon-btn.nuevo #buzon-dot{display:block}
+@keyframes latido{50%{transform:scale(1.3)}}
+/* Carta de Adviento */
+.adv-dias{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.adv-dia{border-radius:12px;padding:10px 4px;text-align:center;font-weight:800;border:2px solid rgba(176,107,255,.35);background:rgba(176,107,255,.1);color:#3a2450;font-size:15px;line-height:1.25}
+.adv-dia small{display:block;font-weight:600;font-size:11px;opacity:.8}
+.adv-dia.abierta{background:linear-gradient(135deg,#ff7fbf,#b06bff);border-color:#fff;color:#fff}
+.adv-dia.hoy{border-color:#ff7fbf;background:#fff0f7;box-shadow:0 0 12px rgba(255,127,191,.7);animation:latido 1.4s infinite}
+.adv-dia.espera{opacity:.5}
+.adv-parte{background:#fffaf2;color:#3a2430;border-radius:12px;padding:14px 16px;text-align:left;white-space:pre-wrap;line-height:1.55;font-size:16px;font-family:Georgia,'Times New Roman',serif;margin:10px 0;box-shadow:inset 0 0 0 2px #f2d7c4}
+.adv-parte h4{margin:0 0 6px;color:#b04a7a;font-family:inherit}
+.adv-mail{text-align:left;border-bottom:1px solid rgba(255,255,255,.25);padding-bottom:8px;margin-bottom:6px}
+.adv-asunto{font-weight:900;font-size:19px}
+.adv-acert{font-size:28px;letter-spacing:4px;margin:6px 0}
+#room-msg{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;background:rgba(3,2,10,.55)}
+#room-msg.on{display:flex}
+#room-ella{background:#fff;color:#2a1a33;border-radius:18px 18px 18px 4px;padding:12px 16px;font-weight:800;font-size:16px;max-width:min(420px,90%);box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.entrega{position:relative;border-radius:14px;overflow:hidden;margin:10px 0;background:#1a1035}
+.entrega canvas{display:block;width:100%;height:auto}
+.entrega-txt{font-weight:900;font-size:19px;text-align:center;margin:8px 0 4px;color:#d6338f}
+.entrega-pts:after{content:"";animation:pts 1.4s steps(4) infinite}
+@keyframes pts{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="touch-layer"></div>
+<div id="joy"><div id="joy-knob"></div></div>
+<div id="hud"><div id="hud-top"></div><div id="hud-hint"></div><div id="gt-chip"></div></div>
+<img id="avatar-chip" alt="">
+<div id="guide"><div id="guide-arrow">➤</div><div id="guide-txt"></div></div>
+<div id="actions"></div>
+<div id="toast"></div>
+<div id="zoom-ui" style="display:none"><button id="zoom-mas"></button><button id="zoom-menos"></button><button id="musica-btn"></button></div>
+
+<div id="ov-start" class="overlay on center">
+  <div class="start-box">
+    <div class="start-emoji">🌆</div>
+    <h1>Casa Cyber</h1>
+    <p>Toca cualquier cosa del cuarto ✨</p>
+    <button id="btn-start" class="btn big">▶ Entrar</button>
+  </div>
+</div>
+
+<div id="ov-room" class="overlay room">
+  <canvas id="room-canvas"></canvas>
+  <div id="room-hint">Toca cualquier cosa del cuarto ✨</div>
+  <div id="room-msg"></div>
+  <div id="room-dialog">
+    <div class="card">
+      <h2>🎵 Consola de música</h2>
+      <p>Se abrirá <b>Spotify</b> con tu playlist. Cuando regreses, el cuarto te estará esperando.</p>
+      <a id="room-spotify" class="btn big green" target="_blank" rel="noopener">▶ Abrir Spotify</a>
+      <button id="room-cancel" class="btn ghost">Ahora no</button>
+    </div>
+  </div>
+</div>
+
+<div id="load-err" class="overlay center solid"><div class="start-box"><h1>😿 Sin conexión</h1><p>No se pudo cargar el motor. Revisa tu internet y recarga la página.</p></div></div>
+<div id="fade"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/MTLLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+<script>if(!window.THREE){document.getElementById('load-err').classList.add('on');document.getElementById('ov-start').classList.remove('on');}</script>
+<script>
+/* ===== js\config.js ===== */
+'use strict';
+/* =====================================================================
+   CONFIGURACIÓN — todo lo que quieras personalizar está en este archivo.
+   ===================================================================== */
+const CONFIG = {
+
+  /* --- Correo (Web3Forms) -------------------------------------------
+     Crea tu clave gratis en https://web3forms.com y pégala aquí.
+     Mientras tenga el texto de ejemplo, el juego funciona pero no envía correos. */
+  WEB3FORMS_ACCESS_KEY: '428ced8b-b7d8-4d1b-a693-c68eb1e94996',
+
+  /* --- Avatar de Roblox ----------------------------------------------
+     El juego consulta su apariencia actual cada vez que se abre.
+     Perfil: https://www.roblox.com/es/users/4158304316/profile
+     Las APIs de Roblox no aceptan llamadas directas desde una página web (CORS),
+     así que se consultan a través de un proxy público. Para desactivarlo deja ROBLOX_PROXY en ''. */
+  ROBLOX_USER_ID: "4158304316",
+  ROBLOX_PROXY: 'roproxy.com',
+  // Proxy CORS para las imágenes PNG de su avatar (permite usarlas como textura 3D y leer sus colores).
+  // Con '' se cargan directas: se ven en el cuarto 2D, pero no se pueden aplicar al modelo 3D.
+  IMG_PROXY: 'https://wsrv.nl/?url=',
+  /* --- Modelo 3D real de su avatar (OBJ + MTL + texturas de rbxcdn.com) ---
+     Primero se busca la copia local en assets/avatar/ (avatar.obj, avatar.mtl y <hash>.png);
+     si no está, se baja de rbxcdn con estos hashes. El servidor tN.rbxcdn.com se calcula
+     solo a partir de cada hash, no hay que escribirlo.
+     OJO: los enlaces "30DAY" caducan a los 30 días y cambian si ella cambia de skin.
+     Para actualizar el modelo: consigue los hashes nuevos y reemplaza los archivos de assets/avatar/. */
+  AVATAR_MODELO: {
+    local: 'assets/avatar/',
+    obj: '30DAY-d35cf6626b79be8a6e7782ba1d108aad',
+    mtl: '30DAY-5e9ca74313ad1a08a01f3de6a0774147'
+  },
+  // Colores de respaldo si Roblox no responde
+  AVATAR_RESPALDO: { piel: '#ffd9bf', pelo: '#5a2d0c', camisa: '#ff6fb5', pantalon: '#7a6cff' },
+
+  /* --- Casa Cyberpunk: playlist que abre la consola verde --- */
+  SPOTIFY_PLAYLIST_URL: 'https://open.spotify.com/',
+
+  /* =====================================================================
+     SEGUNDO LUGAR: ESCALERAS → LLUVIA DE CARTAS → VACÍO
+     ===================================================================== */
+
+  /* --- Carteles flotantes mientras sube las escaleras (de abajo hacia arriba) --- */
+  CARTELES_ESCALERA: [
+    '☁️ Sigue subiendo…',
+    '✨ No mires abajo, mira hacia arriba',
+    '💌 Hay algo esperándote allá arriba',
+    '🌙 Ya casi… un poquito más',
+    '☁️ Cruza la nube'
+  ],
+
+  /* --- Lluvia de cartas --------------------------------------------------
+     texto    : lo que dice la carta.
+     firma    : opcional, abajo a la derecha.
+     papel    : 'crema' | 'rosa' | 'kraft' | 'cielo' | 'lila'
+     stickers : emojis pegados en las esquinas.
+     foto     : opcional. Ruta de una imagen (ej. 'assets/fotos/nosotros1.jpg')
+                o 'dibujo:0', 'dibujo:1', 'dibujo:2' para usar uno de los dibujos
+                que ella hizo en el Estudio de Pintura. */
+  CARTAS_LLUVIA: [
+    { texto: 'Perdón por las veces que no supe escucharte como merecías.', firma: '— yo', papel: 'crema', stickers: ['🤍', '🌙'] },
+    { texto: 'Te amo. Así, sin adornos y sin condiciones.', papel: 'rosa', stickers: ['💖', '🎀'] },
+    { texto: 'Perdóname por los días en que te hice sentir sola aunque yo estuviera ahí.', papel: 'cielo', stickers: ['☁️', '🤍'] },
+    { texto: 'Eres lo más bonito que me ha pasado, y no te lo digo lo suficiente.', papel: 'lila', stickers: ['✨', '💜'] },
+    { texto: 'Disculpa mi orgullo. Casi siempre tenías razón tú.', firma: '— el terco', papel: 'kraft', stickers: ['🙈', '🌼'] },
+    { texto: 'Me encanta tu risa, tus ocurrencias y hasta tus enojos. Te amo completa.', papel: 'rosa', stickers: ['🌸', '💖'] },
+    { texto: 'Este dibujo lo hiciste tú. Lo guardé porque todo lo que haces me parece bonito.', papel: 'kraft', stickers: ['🐾', '✨'], foto: 'dibujo:0' },
+    { texto: 'Gracias por quedarte, incluso cuando no te lo puse fácil. Lo siento, y te amo.', firma: '— siempre', papel: 'crema', stickers: ['⭐', '💖'] }
+  ],
+  CARTAS_MINIMO: 3,        // cartas leídas para que se abra el Vacío
+
+  /* --- La ÚLTIMA carta: siempre es la que atrapa justo antes de caer al Vacío --- */
+  CARTA_ULTIMA: { texto: 'Perdón por tantas cosas. Por lo que dije, por lo que callé y por todo lo que tardé en entender. No te pido que lo olvides; solo quería que lo leyeras de mí.', firma: '— yo', papel: 'cielo', stickers: ['🤍', '🌙'] },
+
+  /* --- LA CARTA DEL VACÍO ---------------------------------------------------
+     Después de la tercera carta cae al Vacío y lee esto por partes. Ella ya no escribe preguntas:
+       { texto: '...' }                         una parte; toca para seguir.
+       { pregunta: '...', si: [...], no: [...] } dos botones (Sí / No); cada uno sigue con sus propias partes.
+       porqueSi: '...'                           si contesta Sí, además se le pide que escriba el porqué.
+     Todo lo que conteste te llega al correo. */
+  VACIO_CARTA: [
+    { texto: '¿Cómo estás?\n\nSabes que te amo, y que te amé. Cuesta creerlo con todo lo que te hice, pero en verdad, Daniela, te amo.' },
+    { texto: 'Es difícil que me creas.' },
+    { texto: 'Y sí: esto te lo digo como una forma de volver a intentarlo.\n\nNo sé cómo estés el 24, cuando estés leyendo esto, porque lo estoy escribiendo mucho antes de esa fecha.' },
+    { texto: '¿Sabes desde cuándo lo tenía? Desde hace medio año. No lo terminé porque dije que todavía no era el momento.\n\nAhora sí lo fue.' },
+    { texto: 'Daniela, no puedo volver a pedirte eso, porque ahora sé que la respuesta será un no.\n\nPero ¿qué hubieras hecho tú, enamorada, más que seguir pidiendo y rogando por amor?\n\nYo lo quiero hacer.' },
+    { pregunta: 'Daniela… en verdad, ¿me merezco esto?', porqueSi: '¿Por qué?',
+      si: [{ texto: 'Sí, tienes razón. Me lo merezco, por todo lo malo que te hice pasar y que no supe valorar.\n\n¿Por qué no lo supe? No lo sé. Soy un idiota, un menso, un pendejo y todo eso.' }],
+      no: [{ texto: 'Aunque digas que no, yo sé que sí. Me lo merezco, por todo lo malo que te hice pasar y que no supe valorar.\n\n¿Por qué no lo supe? No lo sé. Soy un idiota, un menso, un pendejo y todo eso.' }] },
+    { texto: 'Pero en verdad, Daniela: no me dejes con todo este amor que tengo para ti.' },
+    { texto: 'Yo sé que hay más mujeres y que puedo ir a buscar. Y aunque no sea otra mujer, puedo irme a enfocar en mí mismo. Puedo, y lo tengo presente.\n\nPero dime: ¿de qué me sirve todo eso si el amor de mi vida se fue?' },
+    { texto: 'Quizás ya no seas como antes. Pero ya no lo eras, y yo seguía enamorado de ti.\n\nNo seremos iguales de aquí a 20 años; los dos lo sabemos. ¿Y qué tiene? Nos adaptamos. Eso es lo mágico de poder estar juntos.' },
+    { pregunta: '¿No crees? Creer que estaremos juntos todo este tiempo, y así acostumbrarnos a estar juntos siempre.',
+      si: [{ texto: 'Gracias por creerlo, aunque sea un poquito.\n\nCon eso me alcanza para terminar de decirte esto.' }],
+      no: [
+        { texto: '¿Por qué no?\n\nSí, hice mucho daño. Le pedí a una Daniela que me dejara, con todo el amor que me tenía, y ahora soy yo el que está suplicando que no lo dejen igual.\n\nSoy un pendejo por creer que lo merezco.' },
+        { texto: 'Ya no eres la misma, yo lo sé. Estás enfocada en ti y, por todo lo que me has dicho, estás conociendo a alguien más, a personas mejores. Y eso está bien.\n\nPero en verdad yo te amo, y ahora mismo no sé qué más podría darte para que me creas.' },
+        { texto: 'Quisiera llevarte a un universo donde pudiéramos estar juntos de nuevo, y verías que sería lindo.\n\nPero a la vez recuerdo todo lo que me has dicho: que no sería igual, que tú ya no quieres, que estás mejor así. Y no quiero forzarte.' },
+        { texto: 'Y aun así dices que no lo merezco, porque soy una mierda que busca amor cuando ya no se lo van a dar.\n\nEstoy dispuesto a dar cosas que antes no daba por miedo. Ahora las doy por lo mismo, por miedo; pero miedo a perderte.' },
+        { texto: 'Y lo peor es que ya te perdí; que ya no serás jamás parte de mi vida.\n\nNo escribo todo esto para que vuelvas. Solo para poder tocar ese corazón de nuevo, y ver si ese corazoncito, como me dijiste tú, sigue ahí y me puede volver a amar.' }
+      ] },
+    { texto: 'Ni siquiera sé por qué quiero regresar, ¿sabes?\n\nSé que puedo vivir una vida, pero no quiero; porque realmente quiero quedarme contigo. Contigo, con quien tuve una química tan buena.' },
+    { texto: 'Las cosas jamás serán como antes, y te lo dije.\n\nPero yo solo quiero un PARA SIEMPRE.' },
+    { texto: 'En verdad siempre fuiste importante. Yo te amé con toda mi alma y te sigo amando.\n\nDios mío, te amo mucho. Y me mata que se haya acabado.' },
+    { texto: 'Todo lo que hice para regresar fue porque te amaba.\n\nDaniela, yo regresé a buscarte. Quizás no fue solo por eso —puede que sí—, pero regresé porque me di cuenta de que no iba a encontrar esa conexión que tenía antes.' },
+    { texto: 'Daniela, soy un idiota.\n\nDéjame enseñarte que un idiota puede dejar de serlo.' },
+    { texto: 'Yo sé que tú ya no quieres, y lo comprendo.\n\nPero si toqué tu corazón y volví a entrar en él, me gustaría saberlo.' },
+    { texto: 'No sé en qué situación estés en el futuro: si estás con alguien, si seguimos hablando —que lo más posible es que así sea—. Quizás yo ya esté sanando.' },
+    { texto: 'Pero en verdad, Daniela, todo este amor mío…\n\nAsí como tú estabas enamorada de mí en 2023 y el 31 ibas a dejar ese amor en ese año, yo lo haré en este año.\n\nYo solo quería estar contigo y tener una vida.' },
+    { texto: 'Estoy mal, lo sé.\n\nNo hice todas estas cosas tan bonitas para venir al final a desanimarte. Al contrario: solo quería que estuvieras bien, y hacerte algo que yo amo hacer. Hacértelo a ti, como jamás en la vida lo había hecho hasta ahora.' },
+    { texto: 'Feliz Navidad… aunque creo que aún no lo será, o capaz lo veas un día después. No lo sé. Como sea:\n\nFeliz Navidad. Te amo, te quiero, te aprecio y todo. Cuídate, y sigue pasando más Navidades.' },
+    { texto: 'Y un MUA, mi mailov.\n\nQue ya no lo eres, pero quería decírtelo aunque sea por última vez.\n\nAunque no quiero que lo sea.' }
+  ],
+
+  /* --- LA GALERÍA: al terminar la carta, cientos de cartitas vuelan y forman una pared.
+         Ella camina, se acerca y toca cualquiera para verla grande. Están escritas hablando de ella. --- */
+  GALERIA_TITULO: '💌 Todo lo que siento por ella',
+  CARTAS_GALERIA: [
+    { texto: 'La amo.', papel: 'rosa', stickers: ['💖', '🌸'] },
+    { texto: 'La aprecio más de lo que alguna vez le dije.', papel: 'crema', stickers: ['⭐', '🤍'] },
+    { texto: 'Su risa es mi sonido favorito.', papel: 'lila', stickers: ['🎀', '✨'] },
+    { texto: 'Es la persona más linda que conocí, por dentro y por fuera.', papel: 'cielo', stickers: ['☁️', '💙'] },
+    { texto: 'Me encanta cómo se arregla: su pelo, su maquillaje, sus outfits.', papel: 'rosa', stickers: ['💄', '👗'] },
+    { texto: 'Con ella aprendí lo que era sentirme en casa.', papel: 'kraft', stickers: ['🏠', '🤎'] },
+    { texto: 'La admiro. Es más fuerte de lo que ella cree.', papel: 'lila', stickers: ['💜', '🌙'] },
+    { texto: 'Todo lo pequeño le encanta, y por eso yo aprendí a fijarme en lo pequeño.', papel: 'crema', stickers: ['🌷', '🐾'] },
+    { texto: 'Guardé cada carta que me hizo.', firma: '— todas', papel: 'kraft', stickers: ['💌', '⭐'] },
+    { texto: 'Sus gatos tienen suerte de tenerla.', papel: 'cielo', stickers: ['🐱', '🤍'] },
+    { texto: 'La quiero ver feliz, aunque no sea conmigo.', papel: 'rosa', stickers: ['🌸', '💖'] },
+    { texto: 'Gracias por todo lo que me dio. Fue de verdad.', papel: 'crema', stickers: ['✨', '🤍'] },
+    { texto: 'Rosado y morado: sus colores, y ahora también los míos.', papel: 'lila', stickers: ['💗', '💜'] },
+    { texto: 'La amo, la quiero y la aprecio. Las tres.', firma: '— siempre', papel: 'rosa', stickers: ['💖', '🎀'] }
+  ],
+
+  /* --- (Ya no se usa: antes [ ????? ] conversaba con ella.) Cuando se acaban las ventanas del Vacío, [ ????? ] sigue conversando con ella.
+         Estas frases se van turnando para empujarla a escribir la palabra clave. --- */
+  VACIO_PISTAS: [
+    'Puedes escribirme lo que quieras. Te voy a contestar todo.',
+    '¿Sabes quién te está hablando?',
+    'Hay un nombre que abre este lugar. Tú lo conoces.',
+    'Dilo. ¿Cómo me dices tú?',
+    'No hay prisa. Sigo aquí… pero el Muro solo aparece si me nombras.'
+  ],
+  VACIO_SECRETO: '…Ahí está. Lo dijiste.',
+
+  /* --- Secuencia del Vacío -------------------------------------------------
+     Cada paso es una ventana del sistema:
+       tituloSistema       : encabezado de la ventana.
+       mensajeQueLeEnsena  : lo que se le muestra (se escribe letra por letra).
+       imagenOpcional      : ruta de imagen o 'dibujo:N'. Déjalo en '' si no hay.
+       preguntaInput       : texto del cuadro para responder. Con false ese paso no pide respuesta. */
+  SECUENCIA_DOKJA: [
+    { tituloSistema: 'Aviso del sistema',
+      mensajeQueLeEnsena: 'Alguien te observa en silencio desde la oscuridad y quiere mostrarte esto...\n\nHas llegado a un lugar donde no hay nada más que tú y lo que quieras decir.',
+      imagenOpcional: '', preguntaInput: '¿Algo que decir?' },
+    { tituloSistema: 'Fragmento de historia',
+      mensajeQueLeEnsena: 'Hubo alguien que leyó tu historia completa, capítulo por capítulo, incluso las partes que tú preferirías saltarte.\n\nY se quedó.',
+      imagenOpcional: '', preguntaInput: '¿Algo que decir?' },
+    { tituloSistema: '????? te muestra un recuerdo',
+      mensajeQueLeEnsena: 'Esto lo hiciste con tus propias manos.',
+      imagenOpcional: 'dibujo:2', preguntaInput: '¿Qué pensabas cuando lo dibujaste?' },
+    { tituloSistema: 'Última pregunta del muro',
+      mensajeQueLeEnsena: 'Lo que escribas aquí quedará grabado. No hay respuesta incorrecta.',
+      imagenOpcional: '', preguntaInput: '¿Algo que quieras que yo sepa?' }
+  ],
+  DOKJA_FINAL: 'Tu historia ha quedado registrada en las estrellas',
+
+  /* --- Quién le habla en el Vacío --- */
+  VOZ: '?????',
+
+  /* --- Respuestas de [ ????? ] a lo que ella escriba ------------------------
+     Se revisan en orden; gana la primera que coincida. "claves" son palabras o frases
+     (sin importar mayúsculas ni tildes). Agrega las tuyas arriba de todo.
+     Ya vienen 14 reacciones de serie dentro del juego (saludos, respuestas cortas, gracias,
+     "te quiero", miedo, risa, tristeza, enojo, preguntas, hambre/sueño, perdón, textos largos, la Michi…). */
+  RESPUESTAS_VACIO: [
+    // { claves: ['pizza', 'tacos'], respuesta: '¿Comida? Anotado. Eso también quedará en el muro.' }
+  ],
+
+  /* --- El secreto: si escribe alguna de estas palabras, se dispara la cinemática del Muro --- */
+  CLAVES_SECRETO: ['alejandro', 'douglas', 'negro', 'dou', 'ale'],
+
+  /* --- Lo que aparece en el panel luminoso pegado al Muro, antes de la pregunta final.
+         muro : el texto del panel.   ella : lo que piensa ella (cuadro negro de abajo). --- */
+  MURO_MENSAJES: [
+    { muro: '(OYE)', ella: '¿QUÉ ES ESO?' },
+    { muro: 'GOLPEASTE EL MURO UNA Y OTRA VEZ…', ella: '¿ME ESTÁ HABLANDO A MÍ?' },
+    { muro: 'Y AUN ASÍ LLEGASTE HASTA AQUÍ.', ella: '…' }
+  ],
+  /* Frases que brillan en azul escritas a mano sobre las hojas (además de lo que ella escribió en el Vacío) */
+  MURO_GARABATOS: ['una y otra vez', 'perdón', 'te leí completa', 'quédate', 'no te rindas', 'sigo aquí', 'lo siento', 'te amo'],
+
+  /* --- La pregunta decisiva del Muro ----------------------------------------
+     correctas : basta con que su respuesta contenga UNA de estas palabras.
+     intentos  : fallos permitidos. Si falla MÁS veces que esto, el Muro la expulsa al Lobby
+                 (arriba de las escaleras verá el botón "Volver a donde te quedaste").
+     aviso     : lo que piensa ella al ver la pregunta (cuadro negro).
+     fallo     : lo que dice el Muro cuando se equivoca (se van alternando).
+     porque / entiendo : a veces el Muro le pregunta eso; conteste lo que conteste, responde "entiendo".
+     acierto   : lo que dice cuando acierta, justo antes de que el Muro se abra.
+     mensajeFinal : lo que oye si camina hacia la figura, antes de ser lanzada al Lobby.
+     salida    : lo que lee si elige la puerta de La Salida. */
+  MURO_FINAL: {
+    pregunta: '¿QUIÉN HIZO TODO ESTO PARA TI?',
+    correctas: ['alejandro', 'douglas', 'negro', 'dou', 'ale'],
+    intentos: 4,
+    aviso: 'TENGO QUE DAR LA RESPUESTA CORRECTA… O ME VA A EXPULSAR.',
+    fallo: ['NO.', 'PIÉNSALO OTRA VEZ.', 'ESA NO ES LA RESPUESTA.', 'ÚLTIMA OPORTUNIDAD.'],
+    onomatopeyas: ['THUD', 'THUD', 'BANG'],
+    porque: '¿POR QUÉ HACES ESAS PREGUNTAS?',
+    entiendo: 'ENTIENDO.',
+    expulsion: 'SE ACABARON LOS INTENTOS.',
+    acierto: '…POR FIN.',
+    muevete: 'PUEDO MOVERME. TENGO QUE ELEGIR HACIA DÓNDE IR.',
+    mensajeFinal: 'Tú no pediste nada de esto.\n\nAlguien lo creó pensando en ti, y te lo dimos. Solo eso.',
+    salida: 'Elegiste la salida.\n\nEstá bien. Esta puerta siempre estuvo abierta para ti.'
+  },
+
+  /* --- Cuarto Cyberpunk: frente al espejo del tocador (tocándolo dos veces) se toca la nariz.
+         ella : lo que dice ella.   respuesta : lo que le contesta [ ????? ]. --- */
+  CUARTO_NARIZ: {
+    ella: 'Mi nariz es fea… me la voy a operar.',
+    respuesta: 'Cualquiera puede amar lo bonito de vos.\n\nYo me enamoré también de lo que vos llamás defectos, porque eso es lo que hace que no exista nadie igual a vos en ningún mundo.'
+  },
+
+  /* --- Cofre del 24: en lugar de cupones, alguien corre a llevarle su regalo --- */
+  RECOMPENSA_24: 'Tu recompensa de regalo estará en camino',
+  RECOMPENSA_24_NOTA: 'Alguien ya salió corriendo a llevártela 💨',
+
+  /* --- CARTA DE ADVIENTO: le llega como un correo después del Cofre del 24.
+         Es UNA carta larga partida en 7 partes, del 25 al 31 de diciembre.
+         Ella elige: abrir una parte cada día (adivinando una adivinanza) o esperar al 31 y leerla completa.
+         Si falla una adivinanza 3 veces, esa parte se queda guardada hasta el 31.
+         La parte del 31 no lleva adivinanza: ese día se abre todo.
+         ✏️ CAMBIA los textos "texto" por las partes de tu carta.
+         ✏️ "respuestas": todas las formas que aceptas (sin importar mayúsculas ni tildes). --- */
+  ADVIENTO: {
+    asunto: '📬 Te llegó un correo',
+    de: 'De: alguien que te quiere mucho',
+    intro: 'Te escribí una carta larga. Tan larga que la partí en 7 pedacitos, uno por cada día del 25 al 31 de diciembre.\n\nCada día se abre una parte… pero solo si adivinas la adivinanza de ese día. Si no la adivinas, esa parte se queda guardada hasta el 31.\n\n¿Cómo la quieres leer?',
+    opcionDiaria: '📅 Una parte cada día',
+    opcionEsperar: '⏳ Esperar al 31 y leerla toda',
+    yaEligioDiaria: 'Elegiste abrir una parte cada día. Vuelve aquí cada día del 25 al 31 💌',
+    yaEligioEsperar: 'Elegiste esperar. El 31 se abre la carta completa 💌',
+    cerrada: 'Esta parte se abre el {dia} de diciembre.',
+    guardada: 'Esta parte se quedó guardada. Se abre el 31 junto con todo lo demás 🤍',
+    acierto: '¡Sí! Esa era. Aquí está tu parte de hoy 💖',
+    fallo: 'Mmm… no es esa. Te quedan {n} intentos.',
+    pierde: 'Esta vez no 🙈 Esta parte te esperará hasta el 31.',
+    nueva: '📬 Hay una parte nueva de tu carta esperándote',
+    partes: [
+      { dia: 25, titulo: 'Parte 1', texto: '(Aquí va la parte 1 de tu carta.)',
+        adivinanza: { pregunta: 'Es blanquito como la leche, duerme donde quiere y tiene nombre de dios griego. ¿Quién es?', respuestas: ['apolo'], pista: 'Vive contigo y ronronea 🐱' } },
+      { dia: 26, titulo: 'Parte 2', texto: '(Aquí va la parte 2 de tu carta.)',
+        adivinanza: { pregunta: 'Es rojo, pica muchísimo, viene de Corea… y aun así te lo comes feliz. ¿Qué es?', respuestas: ['buldak', 'ramen', 'ramen buldak', 'fideos', 'ramen picante'], pista: 'Viene en un paquete negro con un pollito 🔥' } },
+      { dia: 27, titulo: 'Parte 3', texto: '(Aquí va la parte 3 de tu carta.)',
+        adivinanza: { pregunta: 'Tiene orejitas largas, dientes de travesura y todo el mundo quiere uno colgado en la bolsa. ¿Qué es?', respuestas: ['labubu', 'un labubu'], pista: 'Es un muñequito chiquito y travieso 🧸' } },
+      { dia: 28, titulo: 'Parte 4', texto: '(Aquí va la parte 4 de tu carta.)',
+        adivinanza: { pregunta: 'Lo tomas caliente aunque afuera haga calor, y huele a mañana. ¿Qué es?', respuestas: ['cafe', 'un cafe', 'cafecito', 'cafe caliente'], pista: 'Se sirve en taza ☕' } },
+      { dia: 29, titulo: 'Parte 5', texto: '(Aquí va la parte 5 de tu carta.)',
+        adivinanza: { pregunta: 'Arroz, alga y pescado, enrollados en un solo bocado. ¿Qué es?', respuestas: ['sushi'], pista: 'Se come con palillos 🍣' } },
+      { dia: 30, titulo: 'Parte 6', texto: '(Aquí va la parte 6 de tu carta.)',
+        adivinanza: { pregunta: 'Es blanquita, chiquita y colochita; mueve la cola y todavía no la tienes, pero la quieres. ¿Qué es?', respuestas: ['perrita', 'perrito', 'perro', 'perra', 'una perrita', 'un perrito', 'poodle', 'french poodle'], pista: 'Hace guau 🐶' } },
+      { dia: 31, titulo: 'Parte 7 — la última', texto: '(Aquí va la última parte de tu carta.)' }
+    ]
+  },
+
+  /* =====================================================================
+     LOS DOS LUGARES NUEVOS DEL LOBBY (al norte, siguiendo los senderos dorados)
+     ===================================================================== */
+
+  /* --- Los gatitos enanos que viven en los dos lugares.
+         color : pelaje.   mancha : color de las manchas ('' = sin manchas). Cambia nombres y colores a tu gusto. --- */
+  GATOS_ENANOS: [
+    { nombre: 'Apolo', color: '#f3e8dc', mancha: '#e8d3c2' },                       // blanco cremita, como en su foto
+    { nombre: 'Michi', color: '#ffffff', mancha: '#e08a3c', mancha2: '#2a2226' },   // calicó, la misma del cuarto
+    { nombre: 'Mochi', color: '#ffd9ec', mancha: '' },
+    { nombre: 'Frijol', color: '#3a3340', mancha: '#ffffff' },
+    { nombre: 'Nugget', color: '#e9c98a', mancha: '#c58a4a' }
+  ],
+
+  /* --- ☕ CAFÉ DE LOS ENANOS: ella atiende a los gatitos con sus comidas favoritas.
+         Cada vez que sirve un plato aparece una notita tuya. --- */
+  CAFE_MENU: [
+    { icono: '🍣', nombre: 'Sushi', nota: 'Contigo hasta aprendo a usar los palillos. Y si se me cae el rollito, tú te ríes y ya valió la pena.' },
+    { icono: '🍗', nombre: 'Nuggets', nota: 'Los últimos nuggets siempre son tuyos. Es ley. La escribí yo.' },
+    { icono: '☕', nombre: 'Café caliente', nota: 'Un café caliente y tú contándome tu día: no necesito más plan que ese.' },
+    { icono: '🍜', nombre: 'Buldak picante', nota: 'Lloras del picante y aun así pides más. Así de terca, así de linda.' },
+    { icono: '🍰', nombre: 'Pay de queso', nota: 'Si existe algo más dulce que el pay de queso, es cuando sonríes después del primer bocado.' },
+    { icono: '🍕', nombre: 'Tu pizza favorita', nota: 'Mitad para ti, mitad para mí… y al final las dos mitades para ti.' },
+    { icono: '🧀', nombre: 'Pan relleno de queso', nota: 'Calientito y relleno, como los abrazos que te debo.' },
+    { icono: '🍬', nombre: 'Dulces de frutas', nota: 'Te guardé los de tu sabor. Los otros me los comí, perdón.' }
+  ],
+  CAFE_CARTA: 'Atendiste a todos los enanos y no se quedó ninguno con hambre.\n\nYo me sé de memoria todo lo que te gusta: lo picante, lo dulce, el café caliente. No es casualidad; es que te pongo atención.\n\nEste menú es tuyo. Cuando quieras, lo pedimos de verdad.',
+  CAFE_VALE: { icono: '🎟️', titulo: 'Vale por el menú completo', detalle: 'Todo lo de la barra, en la vida real, el día que tú digas.' },
+
+  /* --- 🌷 JARDÍN DE LO PEQUEÑO: un jardín miniatura rosado y morado que ella decora.
+         JARDIN_CARTAS son las cartitas colgadas del arbolito (con tu letra). --- */
+  JARDIN_CARTAS: [
+    'Todo lo pequeño te encanta. Por eso este jardín es chiquito: para que quepa completo en tus manos.',
+    'Me gusta cuando te arreglas: tu outfit, tu pelo, tu maquillaje. Y me gustas igual recién despierta.',
+    'Rosado y morado. Desde que te conozco, esos dos colores ya solo me recuerdan a ti.',
+    'Guardé las cartas que me hiciste. Todas. Esta es mi forma de contestarlas.',
+    'Pon tu canción favorita y cántala mal y fuerte. Aquí nadie te va a callar.',
+    'Aquí puedes tener todos los gatitos enanos que quieras. Y el perrito también, ya te está siguiendo.'
+  ],
+  JARDIN_LETRERO: '📵 Aquí no entran iPhones',
+  JARDIN_BUZON: 'Tú también hacías cartas. Si quieres dejarme una, este buzón me la entrega.',
+
+  /* =====================================================================
+     LOBBY EN TIEMPO REAL: hora y clima de Zona 18, Ciudad de Guatemala
+     ===================================================================== */
+  ZONA: { nombre: 'Zona 18, GT', lat: 14.6614, lon: -90.4569, zonaHoraria: 'America/Guatemala' },
+  // Sombras proyectadas por el sol: 'auto' = sí en computadora, no en teléfonos (para que no vaya lento). También true o false.
+  // Ahora 'auto' también las activa en teléfonos (versión ligera). Si en su teléfono va lento, pon false.
+  SOMBRAS: 'auto',
+
+  /* --- Estudio de Pintura: los 3 dibujos seguidos --- */
+  DIBUJOS: [
+    'Dibuja un Snoopy a tu estilo 🐶',
+    'Dibuja una comida que te encante 🍣🍕',
+    '¡Tema libre! Dibuja lo que tú quieras ✨'
+  ],
+
+  /* --- Oráculo modo broma: predicciones tras escanear el dedo --- */
+  PREDICCIONES: [
+    '🔮 Veo en tu futuro... que hoy te vas a caer de la nada.',
+    '🔮 Los astros dicen con total seguridad... que mañana NO te bañarás 🚿❌.',
+    '🔮 Tu huella digital confirma que tienes hambre ahorita mismo.',
+    '🔮 Veo en tu futuro que alguien muy guapo te preparó una sorpresa para el 31.'
+  ],
+
+  /* --- Fecha en la que se abre el Episodio 2 (hora local del teléfono) ---
+     Los meses empiezan en 0: 11 = diciembre. */
+  FECHA_EP2: new Date(2026, 11, 31, 0, 0, 0),
+
+  TITULO: 'Tu Aventura de Diciembre',
+  SUBTITULO: 'Un juego hecho solo para ti 💖',
+
+  /* --- Mascotas del Santuario --- */
+  MASCOTAS: {
+    gato:  { nombre: 'Mochi',  emoji: '🐱', desc: 'Satoru' },
+    perro: { nombre: 'Nube',   emoji: '🐶', desc: 'Perrito nube' },
+    zorro: { nombre: 'Canela', emoji: '🦊', desc: 'Zorrito' }
+  },
+
+  /* --- Oráculo de Preguntas -----------------------------------------
+     tipo 'opcion': lista de opciones. Si agregas  correcta: 1  (índice desde 0)
+                    solo esa opción deja avanzar; sin "correcta" cualquier respuesta vale.
+     tipo 'texto' : respuesta abierta que ella escribe.
+     Cambia estas preguntas por las de ustedes. */
+  PREGUNTAS: [
+    { tipo: 'opcion', q: '¿Qué plan nuestro te gusto más?',
+      opciones: ['🍿 ver serie y comida rica', '🎮 Jugar juntos', '🚶 Salir hablar un rato', '😴 No hacer nada, pero juntos'] },
+    { tipo: 'opcion', q: '¿Quién de los dos es más dormilón?',
+      opciones: ['Yo 🙈', 'Tú 😏', 'Empate total 😴'] },
+    { tipo: 'opcion', q: '¿Qué es lo que más te gusta de nosotros?',
+      opciones: ['😂 Cómo nos reímos', '🫂 Cómo nos cuidamos', '🤪 Nuestras locuras', '💖 Todo'] },
+    { tipo: 'texto', q: '¿Cuál fue tu momento favorito de este año conmigo?',
+      placeholder: 'Escríbelo aquí…' },
+    { tipo: 'texto', q: '¿Qué deseas para cerrar el año?',
+      placeholder: 'Tu deseo…' },
+    { tipo: 'texto', q: '¿Qué se te antoja? (comida, salida, regalo… ¡lo que sea!)',
+      placeholder: 'Se me antoja…' }
+  ],
+
+  /* --- Carta del Cofre del 24 --- */
+  CARTA_24:
+`Mi amor:
+
+¡Feliz Nochebuena! 🎄
+
+Abriste los tres candados: adoptaste a tu mascota, pintaste tu obra de arte y le contaste tus deseos al Oráculo.
+
+Hice este mundo para ti porque contigo todo se siente como un juego que no quiero dejar de jugar.
+
+Gracias por este año, por tu risa y por haber estado ahi aun tu ya no queiendolo estar.
+
+Pero esto todavía no termina… el Portal del 31 te está esperando. 🌀
+
+Con todo mi amor 💖`,
+
+  /* --- Cuponera del 24 --- */
+  CUPONES: [
+    { icono: '🍕', titulo: 'Vale por una cena',        detalle: 'Tú eliges el lugar y yo invito. Sin excusas.' },
+    { icono: '💆', titulo: 'Vale por un masaje',        detalle: '30 minutos de masaje, canjeable cuando quieras.' },
+    { icono: '🎬', titulo: 'Vale por noche de pelis',   detalle: 'Tú eliges la película. Yo pongo las palomitas.' },
+    { icono: '🤗', titulo: 'Vale por abrazos infinitos', detalle: 'Válido siempre. No caduca jamás.' },
+    { icono: '🍦', titulo: 'Vale por un antojo',        detalle: 'Lo que se te antoje, a la hora que sea.' },
+    { icono: '✨', titulo: 'Vale comodín',              detalle: 'Pide lo que quieras. (Dentro de lo legal 😅)' }
+  ],
+
+  /* --- Intro sorpresa del 31 (se escribe letra por letra) --- */
+  INTRO_31: 'Antes de comenzar... Ya has jugado otras cosas bonitas en la Primera Parte, pero sé cuánto te gusta Distrito. Ahora mira esto: atrapa y cuelga a todos los intrusos para desbloquear tu verdadero final del 31.',
+  BOTON_INTRO_31: '🔪 INICIAR CACERÍA',
+
+  /* --- Mensaje y regalo final del 31 --- */
+  MENSAJE_FINAL_31:
+`¡Feliz Año Nuevo, mi amor! 🎆
+
+Atrapaste a todos los intrusos y llegaste al final de verdad.
+
+Mira a tu alrededor: tu mascota creció contigo, tu dibujo está en el lugar de honor y guardé cada palabra que le dijiste al Oráculo.
+
+Que el año que empieza nos encuentre igual que este juego: juntos, riéndonos y pasando de nivel.
+
+Te amo. 💛`,
+
+  REGALO_31: {
+    icono: '🎁',
+    titulo: 'Tu recompensa del 31',
+    detalle: 'Muéstrame esta pantalla y reclama tu regalo de Año Nuevo. 💝'
+  }
+};
+
+
+/* ===== js\core.js ===== */
+'use strict';
+/* =====================================================================
+   NÚCLEO: utilidades, guardado, audio procedural, entrada, motor 3D.
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const rand = (a, b) => a + Math.random() * (b - a);
+const V3 = THREE.Vector3;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------------------------------------------------------------- SAVE */
+const Save = {
+  KEY: 'aventura_diciembre_v1',
+  data: null,
+  defaults() {
+    return {
+      ep1: { locks: [false, false, false], pet: null, drawing: null, drawings: [null, null, null], answers: [], chestOpened: false },
+      ep2: { sacrifices: 0, completed: false, giftOpened: false }
+    };
+  },
+  load() {
+    const d = this.defaults();
+    try {
+      // Si el guardado principal falta o se dañó, se usa la copia de respaldo
+      let p = null;
+      try { p = JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch (e) { p = null; }
+      if (!p) { try { p = JSON.parse(localStorage.getItem(this.KEY + '_respaldo') || 'null'); } catch (e) { p = null; } }
+      if (p) { Object.assign(d.ep1, p.ep1 || {}); Object.assign(d.ep2, p.ep2 || {}); }
+    } catch (e) { console.warn('No se pudo leer el guardado', e); }
+    this.data = d;
+  },
+  commit() {
+    try { const j = JSON.stringify(this.data); localStorage.setItem(this.KEY, j); localStorage.setItem(this.KEY + '_respaldo', j); return true; }
+    catch (e) { console.warn('No se pudo guardar', e); return false; }
+  },
+  reset() { try { localStorage.removeItem(this.KEY); localStorage.removeItem(this.KEY + '_respaldo'); } catch (e) { } this.load(); }
+};
+
+/* --------------------------------------------------------------- AUDIO */
+const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+const Sfx = {
+  ctx: null, master: null, mus: null, nbuf: null,
+  mode: null, nextT: 0, step: 0, nextBeat: 0, terror: 0, chase: false,
+  MEL: [72, 0, 76, 79, 76, 0, 72, 0, 74, 0, 77, 81, 77, 0, 74, 0, 76, 0, 79, 84, 79, 0, 76, 0, 77, 76, 74, 72, 74, 0, 67, 0],
+  BASS: [48, 48, 50, 50, 48, 48, 53, 55],
+
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const c = this.ctx = new AC();
+    this.master = c.createGain(); this.master.gain.value = 0.85; this.master.connect(c.destination);
+    this.mus = c.createGain(); this.mus.gain.value = this.musOff() ? 0 : 0.55; this.mus.connect(this.master);
+    const len = c.sampleRate; this.nbuf = c.createBuffer(1, len, c.sampleRate);
+    const ch = this.nbuf.getChannelData(0); for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+    setInterval(() => this.tick(), 50);
+  },
+  now() { return this.ctx ? this.ctx.currentTime : 0; },
+  // Música de fondo apagable (los efectos siguen sonando). Se recuerda en el teléfono.
+  musOff() { try { return localStorage.getItem('aventura_musica_off') === '1'; } catch (e) { return false; } },
+  toggleMusica() {
+    const off = !this.musOff();
+    try { localStorage.setItem('aventura_musica_off', off ? '1' : '0'); } catch (e) { }
+    if (this.mus) this.mus.gain.setTargetAtTime(off ? 0 : 0.55, this.ctx.currentTime, 0.08);
+    this.pintarBoton(); return off;
+  },
+  pintarBoton() { const b = $('#musica-btn'); if (b) { b.textContent = this.musOff() ? '🔇' : '🎵'; b.classList.toggle('off', this.musOff()); } },
+  tone(f, d, type, vol, when, dest, slide) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = when || c.currentTime;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(vol, 0.0002), t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(dest || this.master); o.start(t); o.stop(t + d + 0.05);
+  },
+  noise(d, vol, when, freq, ftype, dest) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = when || c.currentTime;
+    const s = c.createBufferSource(); s.buffer = this.nbuf; s.loop = true;
+    const fl = c.createBiquadFilter(); fl.type = ftype || 'highpass'; fl.frequency.value = freq || 4000;
+    const g = c.createGain(); g.gain.setValueAtTime(Math.max(vol, 0.0002), t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    s.connect(fl); fl.connect(g); g.connect(dest || this.master);
+    s.start(t, Math.random() * 0.5); s.stop(t + d + 0.03);
+  },
+  setMusic(m) { this.mode = m; this.step = 0; this.nextT = 0; this.nextBeat = 0; },
+  tick() {
+    if (!this.ctx || !this.mode || this.ctx.state !== 'running') return;
+    const c = this.ctx;
+    if (this.nextT < c.currentTime) this.nextT = c.currentTime + 0.05;
+    while (this.nextT < c.currentTime + 0.25) this.nextT += this.schedule(this.nextT, this.step++);
+  },
+  schedule(t, i) {
+    const m = this.mode, mus = this.mus;
+    if (m === 'happy' || m === 'finale') {
+      const dur = m === 'happy' ? 0.2 : 0.26;
+      const n = this.MEL[i % 32], b = this.BASS[(i >> 2) % 8];
+      if (n) {
+        if (m === 'happy') this.tone(mf(n), dur * 1.5, 'square', 0.06, t, mus);
+        else { this.tone(mf(n), dur * 2.4, 'triangle', 0.13, t, mus); this.tone(mf(n + 12), dur * 1.2, 'sine', 0.05, t, mus); }
+      }
+      if (i % 4 === 0) this.tone(mf(b), dur * 1.8, 'triangle', 0.17, t, mus);
+      if (i % 4 === 2) this.tone(mf(b + 12), dur, 'triangle', 0.1, t, mus);
+      if (i % 2 === 1) this.noise(0.04, 0.045, t, 7000, 'highpass', mus);
+      if (i % 8 === 0) this.tone(120, 0.12, 'sine', 0.25, t, mus, 45);
+      if (i % 8 === 4) this.noise(0.1, 0.08, t, 1800, 'bandpass', mus);
+      return dur;
+    }
+    // 'hunt' y 'heart': latido cuyo ritmo y volumen dependen del radio de terror
+    if (t >= this.nextBeat) {
+      const k = m === 'heart' ? 0.4 : this.terror;
+      const v = lerp(0.1, 0.95, k);
+      this.tone(62, 0.16, 'sine', v, t, this.master, 38); this.tone(124, 0.09, 'triangle', v * 0.5, t, this.master, 70);
+      this.tone(54, 0.18, 'sine', v * 0.75, t + 0.17, this.master, 32); this.tone(108, 0.09, 'triangle', v * 0.35, t + 0.17, this.master, 60);
+      this.nextBeat = t + lerp(1.25, 0.42, k);
+    }
+    if (m === 'hunt') {
+      if (i % 40 === 0) { this.tone(55, 4.2, 'sawtooth', 0.03, t, mus); this.tone(82.4, 4.2, 'sine', 0.05, t, mus); }
+      if (this.chase && i % 2 === 0) {
+        this.tone(i % 4 ? 233 : 220, 0.06, 'square', 0.05, t, mus);
+        if (i % 8 === 0) this.noise(0.09, 0.07, t, 320, 'lowpass', mus);
+      }
+    }
+    return 0.1;
+  },
+  // Efectos
+  jump() { this.tone(420, 0.16, 'square', 0.07, 0, null, 780); },
+  boing() { this.tone(180, 0.35, 'sine', 0.3, 0, null, 640); },
+  click() { this.tone(880, 0.05, 'square', 0.06); },
+  pop() { this.tone(700, 0.08, 'sine', 0.15, 0, null, 1200); },
+  love() { const t = this.now(); this.tone(880, 0.12, 'sine', 0.15, t); this.tone(1320, 0.2, 'sine', 0.12, t + 0.08); },
+  nom() { const t = this.now(); this.tone(300, 0.07, 'square', 0.08, t); this.tone(240, 0.07, 'square', 0.08, t + 0.1); },
+  unlock() { const t = this.now();[523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.22, t + i * 0.11)); },
+  fall() { this.tone(500, 0.5, 'sawtooth', 0.07, 0, null, 90); },
+  error() { this.tone(200, 0.15, 'square', 0.08); },
+  type() { this.tone(900 + Math.random() * 300, 0.025, 'square', 0.02); },
+  whoosh() { this.noise(0.18, 0.16, 0, 1200, 'bandpass'); },
+  hit() { this.noise(0.16, 0.45, 0, 900, 'lowpass'); this.tone(160, 0.22, 'sawtooth', 0.25, 0, null, 50); },
+  yelp() { this.tone(650, 0.3, 'sawtooth', 0.09, 0, null, 1250); },
+  down() { this.tone(320, 0.55, 'sawtooth', 0.12, 0, null, 70); },
+  hook() {
+    const t = this.now();
+    this.tone(1200, 0.5, 'square', 0.07, t); this.tone(1790, 0.6, 'square', 0.05, t);
+    this.noise(0.3, 0.2, t, 3000, 'highpass'); this.tone(90, 0.9, 'sine', 0.4, t, null, 40);
+    this.tone(220, 2.2, 'sawtooth', 0.06, t + 0.5, null, 1400);
+  },
+  gen() { const t = this.now();[392, 523, 659].forEach((f, i) => this.tone(f, 0.18, 'square', 0.06, t + i * 0.09)); },
+  fanfare() {
+    const t = this.now(), seq = [[72, 0, .14], [72, .15, .14], [72, .3, .14], [76, .45, .3], [79, .78, .3], [84, 1.1, .9]];
+    seq.forEach(([n, o, d]) => { this.tone(mf(n), d, 'square', 0.12, t + o); this.tone(mf(n - 12), d, 'triangle', 0.16, t + o); });
+    [60, 64, 67].forEach(n => this.tone(mf(n), 1.0, 'triangle', 0.1, t + 1.1));
+  },
+  // Escaneo láser de 3 s. Devuelve una función para cortarlo si levanta el dedo.
+  scanStart() {
+    if (!this.ctx) return () => { };
+    const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(1500, t + 3);
+    g.gain.value = 0.045; o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 3.05);
+    const iv = setInterval(() => this.tone(1800, 0.04, 'square', 0.05), 170);
+    let done = false;
+    const stop = () => { if (done) return; done = true; clearInterval(iv); try { g.gain.setTargetAtTime(0, c.currentTime, 0.02); o.stop(c.currentTime + 0.1); } catch (e) { } };
+    setTimeout(stop, 3050); return stop;
+  },
+  // Gruñido gatuno: diente de sierra grave con trémolo
+  growl() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime, d = 1.6;
+    const o = c.createOscillator(), l = c.createOscillator(), lg = c.createGain(), m = c.createGain(), g = c.createGain(), f = c.createBiquadFilter();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(98, t); o.frequency.linearRampToValueAtTime(74, t + d);
+    l.frequency.value = 27; lg.gain.value = 0.5; m.gain.value = 0.6; f.type = 'lowpass'; f.frequency.value = 750;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.26, t + 0.15); g.gain.setValueAtTime(0.26, t + d - 0.35); g.gain.linearRampToValueAtTime(0.0001, t + d);
+    l.connect(lg); lg.connect(m.gain); o.connect(f); f.connect(m); m.connect(g); g.connect(this.master);
+    o.start(t); l.start(t); o.stop(t + d + 0.05); l.stop(t + d + 0.05);
+    this.noise(d, 0.05, t, 900, 'bandpass');
+  },
+  meow() { const t = this.now(); this.tone(640, 0.3, 'triangle', 0.14, t, null, 990); this.tone(990, 0.32, 'triangle', 0.1, t + 0.28, null, 520); },
+  firework() {
+    const t = this.now();
+    this.noise(0.5, 0.1, t, 500, 'lowpass'); this.noise(0.35, 0.04, t + 0.12, 5000, 'highpass');
+  }
+};
+
+/* --------------------------------------------------------------- INPUT */
+const Input = {
+  mx: 0, my: 0, keys: {}, lx: 0, ly: 0,
+  joyId: null, lookId: null, jx: 0, jy: 0, lastX: 0, lastY: 0,
+  taps: {}, onTap: null,
+
+  init() {
+    const L = $('#touch-layer'), joy = $('#joy'), knob = $('#joy-knob');
+    const R = 56;
+    const endJoy = () => { this.joyId = null; this.mx = this.my = 0; joy.style.display = 'none'; };
+    L.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      try { L.setPointerCapture(e.pointerId); } catch (_) { }
+      this.taps[e.pointerId] = { x: e.clientX, y: e.clientY, t: performance.now() };
+      const busy = G.busy;
+      if (e.pointerType !== 'mouse' && e.clientX < innerWidth / 2 && this.joyId === null && !busy) {
+        this.joyId = e.pointerId; this.jx = e.clientX; this.jy = e.clientY;
+        joy.style.display = 'block'; joy.style.left = this.jx + 'px'; joy.style.top = this.jy + 'px';
+        knob.style.transform = 'translate(0,0)';
+      } else if (this.lookId === null) {
+        this.lookId = e.pointerId; this.lastX = e.clientX; this.lastY = e.clientY;
+      } else if (this.pinchId == null) {
+        // Segundo dedo en la zona de cámara: pellizco para acercar o alejar
+        this.pinchId = e.pointerId; this.px = e.clientX; this.py = e.clientY;
+        this.pinch0 = Math.max(30, Math.hypot(this.px - this.lastX, this.py - this.lastY)); this.zoom0 = G.cam.zoom || 1;
+      }
+    });
+    L.addEventListener('pointermove', e => {
+      if (this.pinchId != null && (e.pointerId === this.pinchId || e.pointerId === this.lookId)) {
+        if (e.pointerId === this.pinchId) { this.px = e.clientX; this.py = e.clientY; } else { this.lastX = e.clientX; this.lastY = e.clientY; }
+        this.setZoom(this.zoom0 * this.pinch0 / Math.max(30, Math.hypot(this.px - this.lastX, this.py - this.lastY))); return;
+      }
+      if (e.pointerId === this.joyId) {
+        let dx = e.clientX - this.jx, dy = e.clientY - this.jy;
+        const l = Math.hypot(dx, dy);
+        if (l > R) { dx = dx / l * R; dy = dy / l * R; }
+        knob.style.transform = `translate(${dx}px,${dy}px)`;
+        this.mx = dx / R; this.my = -dy / R;
+      } else if (e.pointerId === this.lookId) {
+        this.lx += e.clientX - this.lastX; this.ly += e.clientY - this.lastY;
+        this.lastX = e.clientX; this.lastY = e.clientY;
+      }
+    });
+    const up = e => {
+      const tp = this.taps[e.pointerId]; delete this.taps[e.pointerId];
+      if (e.pointerId === this.joyId) endJoy();
+      if (e.pointerId === this.pinchId) this.pinchId = null;
+      if (e.pointerId === this.lookId) { this.lookId = null; this.pinchId = null; }
+      if (tp && e.type === 'pointerup' && this.onTap && performance.now() - tp.t < 450 &&
+        Math.hypot(e.clientX - tp.x, e.clientY - tp.y) < 14) this.onTap(e.clientX, e.clientY);
+    };
+    L.addEventListener('pointerup', up); L.addEventListener('pointercancel', up);
+    L.addEventListener('contextmenu', e => e.preventDefault());
+
+    const typing = e => /^(TEXTAREA|INPUT)$/.test(e.target.tagName);
+    addEventListener('keydown', e => {
+      if (typing(e)) return;
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      if (!this.keys[e.code] || e.code === 'Space') UI.pressKey(e.code);
+      this.keys[e.code] = true;
+    });
+    addEventListener('keyup', e => { this.keys[e.code] = false; });
+    addEventListener('blur', () => this.reset());
+
+    // Bloqueo de gestos del navegador (zoom, scroll, pull-to-refresh)
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
+    document.addEventListener('touchmove', e => {
+      if (!e.target.closest || !e.target.closest('.scroll,.scrollx,textarea')) e.preventDefault();
+    }, { passive: false });
+    let lastTouch = 0;
+    document.addEventListener('touchend', e => {
+      const n = Date.now();
+      if (n - lastTouch < 320 && e.target.closest && !e.target.closest('.overlay,button,textarea,input')) e.preventDefault();
+      lastTouch = n;
+    }, { passive: false });
+    addEventListener('wheel', e => {
+      if (e.ctrlKey) { e.preventDefault(); return; }
+      if (e.target === L || e.target.id === 'game') this.setZoom((G.cam.zoom || 1) * (e.deltaY > 0 ? 1.12 : 0.89));
+    }, { passive: false });
+    ['zoom-mas', 'zoom-menos'].forEach((id, i) => $('#' + id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); Sfx.click(); this.setZoom((G.cam.zoom || 1) * (i ? 1.25 : 0.8)); }));
+  },
+  setZoom(z) { G.cam.zoom = clamp(z, 0.3, 2.4); },
+  reset() {
+    this.keys = {}; this.mx = this.my = 0; this.joyId = null; this.lookId = null; this.pinchId = null; this.lx = this.ly = 0;
+    $('#joy').style.display = 'none';
+  },
+  getMove() {
+    let x = this.mx, y = this.my; const k = this.keys;
+    if (k.KeyA || k.ArrowLeft) x -= 1; if (k.KeyD || k.ArrowRight) x += 1;
+    if (k.KeyW || k.ArrowUp) y += 1; if (k.KeyS || k.ArrowDown) y -= 1;
+    const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+    return { x, y };
+  },
+  takeLook() { const r = { x: this.lx, y: this.ly }; this.lx = this.ly = 0; return r; }
+};
+
+/* ------------------------------------------------------------------ UI */
+const UI = {
+  actions: [], sig: null, toastT: null,
+  setActions(list) {
+    this.actions = list;
+    const sig = list.map(a => a.id + '|' + a.label + '|' + (a.cls || '')).join(';');
+    if (sig === this.sig) return;
+    this.sig = sig;
+    const box = $('#actions'); box.innerHTML = '';
+    list.forEach(a => {
+      const b = document.createElement('button');
+      b.className = 'act ' + (a.cls || '');
+      b.innerHTML = `<b>${a.icon}</b><span>${esc(a.label)}</span>`;
+      b.addEventListener('pointerdown', e => {
+        e.preventDefault(); e.stopPropagation();
+        const cur = this.actions.find(x => x.id === a.id); if (cur) cur.fn();
+      });
+      b.addEventListener('contextmenu', e => e.preventDefault());
+      box.appendChild(b);
+    });
+  },
+  pressKey(code) { if (G.busy) return; const a = this.actions.find(a => a.key === code); if (a) a.fn(); },
+  toast(msg, ms) {
+    const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+    clearTimeout(this.toastT); this.toastT = setTimeout(() => t.classList.remove('on'), ms || 2400);
+  },
+  top(html) { const e = $('#hud-top'); if (e._h !== html) { e._h = html; e.innerHTML = html; } },
+  hint(txt) { const e = $('#hud-hint'); if (e._h !== txt) { e._h = txt; e.textContent = txt; } },
+  show(id) { $('#' + id).classList.add('on'); },
+  hide(id) { $('#' + id).classList.remove('on'); },
+  open(id) { G.busy = true; Input.reset(); this.show(id); },
+  close(id) { this.hide(id); G.busy = false; },
+  hideAll() {
+    document.querySelectorAll('.overlay.on').forEach(o => { if (o.id !== 'ov-admin') o.classList.remove('on'); });
+    $('#guide').style.display = 'none';
+  },
+  fade(cb) {
+    const f = $('#fade'); f.classList.add('on');
+    setTimeout(() => { cb(); setTimeout(() => f.classList.remove('on'), 120); }, 380);
+  },
+  // Escribe texto letra por letra. Devuelve una función para cancelar.
+  typeText(el, text, speed, done) {
+    let i = 0, stop = false; el.textContent = '';
+    const step = () => {
+      if (stop) return;
+      i++; el.textContent = text.slice(0, i);
+      if (text[i - 1] && text[i - 1] !== ' ' && i % 2 === 0) Sfx.type();
+      if (i < text.length) setTimeout(step, /[.,:!?\n]/.test(text[i - 1]) ? speed * 5 : speed);
+      else if (done) done();
+    };
+    step();
+    return (finish) => { stop = true; if (finish) { el.textContent = text; if (done) done(); } };
+  }
+};
+
+/* --------------------------------------------------------- CONSTRUCTORES */
+function mat(color, o) { return new THREE.MeshLambertMaterial(Object.assign({ color }, o || {})); }
+function box(w, h, d, color, o) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, o)); }
+function sph(r, color, o) { return new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat(color, o)); }
+function cone(r, h, color, seg, o) { return new THREE.Mesh(new THREE.ConeGeometry(r, h, seg || 12), mat(color, o)); }
+function glow(color, o) { return new THREE.MeshBasicMaterial(Object.assign({ color }, o || {})); }
+function put(m, x, y, z, parent) { m.position.set(x, y, z); if (parent) parent.add(m); return m; }
+
+// Avatar de la jugadora: su MODELO 3D REAL de Roblox (OBJ + texturas). Se usa en el lobby, la sala final
+// y también como cazadora (con su arma brillante). Mientras el modelo carga se ve una silueta luminosa.
+function makeGirl(style) {
+  const g = new THREE.Group(), parts = { armL: new THREE.Group(), armR: new THREE.Group(), legL: new THREE.Group(), legR: new THREE.Group() };
+  if (Avatar3D.ready) { const m = Avatar3D.make(); g.add(m); g.userData.model = m; }
+  else {
+    const gm = glow(0xff9bd6, { transparent: true, opacity: 0.45 }), m = new THREE.Group();
+    put(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 1.2, 12), gm), 0, 0.75, 0, m);
+    put(new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), gm), 0, 1.62, 0, m);
+    g.add(m); g.userData.model = m;
+  }
+  parts.armR.position.set(0.5, 1.3, 0); parts.armL.position.set(-0.5, 1.3, 0); g.add(parts.armR); g.add(parts.armL);
+  if (style === 'hunter') {
+    put(box(0.1, 0.1, 0.36, 0x222222), 0, -0.6, 0.12, parts.armR);
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.2, 1.25), glow(0xff3b6b)), 0, -0.6, 0.9, parts.armR);
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.3, 1.3), glow(0xff3b6b, { transparent: true, opacity: 0.25 })), 0, -0.6, 0.9, parts.armR);
+  }
+  g.userData.parts = parts; g.userData.wt = 0;
+  return g;
+}
+
+// La jugadora ('girl') y la cazadora ('hunter') usan su modelo real de Roblox. Los intrusos ('bot') son de bloques.
+function makeAvatar(style, tint) {
+  if (style === 'girl' || style === 'hunter') return makeGirl(style);
+  const g = new THREE.Group(), parts = {};
+  put(box(0.8, 0.8, 0.42, tint), 0, 1.0, 0, g);
+  const head = put(box(0.56, 0.56, 0.56, 0xffd9bf), 0, 1.7, 0, g);
+  [-0.13, 0.13].forEach(x => put(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 0.03), glow(0x2a1a1a)), x, 0.04, 0.285, head));
+  put(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.04, 0.03), glow(0x553333)), 0, -0.13, 0.285, head);
+  put(box(0.6, 0.16, 0.6, tint), 0, 0.33, 0, head);
+  put(box(0.6, 0.06, 0.3, tint), 0, 0.26, 0.4, head);
+  put(new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), glow(0xfff2a0)), 0, 0.36, 0.3, head);
+  put(box(0.5, 0.6, 0.22, 0x8d6e63), 0, 1.02, -0.32, g);
+  const limb = (x, y, color, len) => {
+    const p = new THREE.Group(); p.position.set(x, y, 0);
+    put(box(0.26, len, 0.26, color), 0, -len / 2, 0, p); g.add(p); return p;
+  };
+  parts.armL = limb(-0.54, 1.38, tint, 0.74);
+  parts.armR = limb(0.54, 1.38, tint, 0.74);
+  parts.legL = limb(-0.2, 0.62, 0x2d3a55, 0.62);
+  parts.legR = limb(0.2, 0.62, 0x2d3a55, 0.62);
+  g.userData.parts = parts; g.userData.wt = 0;
+  return g;
+}
+function animAvatar(g, dt, moving, air, rate) {
+  const P = g.userData.parts, m = g.userData.model;
+  g.userData.wt += dt * (moving ? (rate || 11) : 0);
+  const s = moving ? Math.sin(g.userData.wt) * 0.9 : 0;
+  if (m) {
+    // Su modelo real, articulado: balancea brazos y piernas, dobla rodillas y codos, y levanta los brazos al saltar
+    m.position.y = air ? 0 : Math.abs(s) * 0.04; m.rotation.x = air ? -0.1 : moving ? 0.07 : 0;
+    Avatar3D.pose(m, air
+      ? { armA: 2.7, armB: 2.7, legA: 0.55, legA2: -0.7, legB: -0.3, legB2: -0.3 }
+      : { legA: s, legB: -s, legA2: -Math.max(0, -s) * 1.1, legB2: -Math.max(0, s) * 1.1, armA: -s * 0.8, armB: s * 0.8, armA2: 0.2 + Math.max(0, -s) * 0.5, armB2: 0.2 + Math.max(0, s) * 0.5 });
+    return;
+  }
+  if (air) { P.armL.rotation.x = P.armR.rotation.x = -2.7; P.legL.rotation.x = 0.45; P.legR.rotation.x = -0.35; }
+  else { P.armL.rotation.x = s; P.armR.rotation.x = -s; P.legL.rotation.x = -s; P.legR.rotation.x = s; }
+}
+
+// Mascotas. festive = versión evolucionada de Año Nuevo.
+function makePet(type, festive) {
+  const g = new THREE.Group(), b = new THREE.Group(); g.add(b);
+  const eye = (x, y, z) => { put(new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), glow(0x1a1a1a)), x, y, z, b); put(new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 4), glow(0xffffff)), x + 0.02, y + 0.03, z + 0.05, b); };
+  const legs = (c) => [[-0.2, 0.3], [0.2, 0.3], [-0.2, -0.3], [0.2, -0.3]].forEach(([x, z]) => put(sph(0.13, c), x, 0.12, z, b));
+  let headY = 0.85, headZ = 0.42;
+  if (type === 'gato') {
+    const c = 0xffc9de, c2 = 0xff8fbf;
+    const body = put(sph(0.42, c), 0, 0.48, 0, b); body.scale.set(1, 0.9, 1.25);
+    put(sph(0.36, c), 0, headY, headZ, b);
+    [-0.2, 0.2].forEach(x => { const e = put(cone(0.13, 0.28, c, 4), x, 1.2, headZ, b); e.rotation.y = Math.PI / 4; put(cone(0.07, 0.16, c2, 4), x, 1.17, headZ + 0.05, b); });
+    const tail = put(box(0.1, 0.62, 0.1, c2), 0, 0.85, -0.55, b); tail.rotation.x = -0.5;
+    eye(-0.14, 0.9, 0.73); eye(0.14, 0.9, 0.73);
+    put(sph(0.045, 0xff6f9f), 0, 0.82, 0.78, b);
+    [-0.24, 0.24].forEach(x => put(sph(0.06, 0xff9fc2), x, 0.78, 0.68, b));
+    legs(c);
+  } else if (type === 'perro') {
+    const c = 0xffffff, c2 = 0xa8d8ff;
+    put(sph(0.44, c), 0, 0.5, 0, b);
+    [[0.3, 0.6, 0.1], [-0.3, 0.6, 0.1], [0.25, 0.55, -0.3], [-0.25, 0.55, -0.3], [0, 0.78, -0.1]].forEach(p => put(sph(0.27, c), p[0], p[1], p[2], b));
+    put(sph(0.36, c), 0, headY + 0.05, headZ, b); put(sph(0.2, c), 0, 1.22, headZ - 0.05, b);
+    [-0.36, 0.36].forEach(x => { const e = put(sph(0.17, c2), x, 0.84, headZ, b); e.scale.set(0.6, 1.4, 0.7); });
+    put(sph(0.2, c), 0, 0.72, -0.5, b);
+    eye(-0.14, 0.95, 0.74); eye(0.14, 0.95, 0.74);
+    put(sph(0.16, c), 0, 0.82, 0.7, b); put(sph(0.06, 0x222222), 0, 0.87, 0.84, b);
+    put(box(0.08, 0.02, 0.12, 0xff7f9f), 0, 0.74, 0.82, b);
+    legs(c2);
+  } else {
+    const c = 0xff8a3d, w = 0xffffff, dk = 0x4a2a1a;
+    const body = put(sph(0.4, c), 0, 0.48, 0, b); body.scale.set(1, 0.9, 1.25);
+    put(sph(0.2, w), 0, 0.42, 0.34, b);
+    put(sph(0.35, c), 0, headY, headZ, b);
+    const sn = put(cone(0.16, 0.34, w, 10), 0, 0.8, 0.78, b); sn.rotation.x = Math.PI / 2;
+    put(sph(0.05, 0x222222), 0, 0.8, 0.96, b);
+    [-0.22, 0.22].forEach(x => { put(cone(0.15, 0.4, c, 4), x, 1.26, headZ - 0.03, b).rotation.y = Math.PI / 4; put(cone(0.07, 0.16, dk, 4), x, 1.4, headZ - 0.03, b).rotation.y = Math.PI / 4; });
+    const tail = put(sph(0.26, c), 0, 0.62, -0.68, b); tail.scale.set(0.8, 0.8, 1.6);
+    put(sph(0.17, w), 0, 0.7, -1.02, b);
+    eye(-0.14, 0.92, 0.7); eye(0.14, 0.92, 0.7);
+    legs(dk);
+  }
+  if (festive) {
+    // Evolución de Año Nuevo: más grande, gorro de fiesta, bufanda dorada, alitas y estrella
+    put(cone(0.2, 0.5, 0xffd54a, 12), 0, headY + 0.58, headZ - 0.02, b);
+    put(sph(0.08, 0xff4fa3), 0, headY + 0.86, headZ - 0.02, b);
+    [0.12, 0.3].forEach((h, i) => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.2 - h * 0.35, 0.03, 6, 14), glow(i ? 0x22e0ff : 0xff4fa3)); r.rotation.x = Math.PI / 2; put(r, 0, headY + 0.36 + h, headZ - 0.02, b); });
+    const sc = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.08, 8, 16), mat(0xffc107)); sc.rotation.x = Math.PI / 2 - 0.5; put(sc, 0, 0.66, 0.26, b);
+    put(box(0.12, 0.34, 0.06, 0xffc107), 0.16, 0.48, 0.5, b);
+    [-1, 1].forEach(s => { const wg = put(sph(0.24, 0xfff6c9, { emissive: 0x665500 }), s * 0.42, 0.82, -0.08, b); wg.scale.set(0.25, 1, 0.8); wg.rotation.z = -s * 0.7; });
+    g.scale.setScalar(1.35);
+  }
+  put(new THREE.Mesh(new THREE.SphereGeometry(1.0, 8, 6), new THREE.MeshBasicMaterial({ visible: false })), 0, 0.7, 0.1, g); // zona táctil generosa
+  g.userData = { type, body: b };
+  return g;
+}
+function makeFollower(type, festive, x, y, z) {
+  const grp = makePet(type, festive); grp.position.set(x, y, z); G.scene.add(grp);
+  return { grp, pos: new V3(x, y, z), hop: 0, k: 4, sparkT: 0, festive };
+}
+function updateFollower(f, dt) {
+  const p = G.player; if (!p) return;
+  const tx = p.pos.x - Math.sin(p.yaw) * 1.5 + Math.cos(p.yaw) * 0.9, tz = p.pos.z - Math.cos(p.yaw) * 1.5 - Math.sin(p.yaw) * 0.9;
+  let dx = tx - f.pos.x, dz = tz - f.pos.z; const d = Math.hypot(dx, dz);
+  if (d > 40) { f.pos.set(tx, p.pos.y, tz); dx = dz = 0; }
+  const k = Math.min(1, dt * f.k); f.pos.x += dx * k; f.pos.z += dz * k;
+  f.pos.y = lerp(f.pos.y, p.pos.y, Math.min(1, dt * 6));
+  const mv = d > 0.4; f.hop = mv ? f.hop + dt * 10 : 0;
+  f.grp.position.set(f.pos.x, f.pos.y + (mv ? Math.abs(Math.sin(f.hop)) * 0.45 : 0.04 + Math.sin(G.time * 3) * 0.04), f.pos.z);
+  if (mv) f.grp.rotation.y = Math.atan2(dx, dz);
+  if (f.festive) { f.sparkT -= dt; if (f.sparkT <= 0) { f.sparkT = 0.5; G.puff('✨', f.grp.position.clone().add(new V3(0, 1, 0)), 1, 0.5); } }
+}
+
+/* --------------------------------------------------------------- MOTOR */
+const G = {
+  renderer: null, scene: null, camera: null, clock: null, time: 0,
+  modes: {}, mode: null, modeName: '',
+  colliders: [], movers: [], interactables: [], particles: [], fireworks: [],
+  player: null, shadow: null, near: null, busy: false,
+  cam: { yaw: 0, pitch: 0.38, dist: 9, ty: 1.5, minPitch: -0.15, override: null },
+  texCache: {}, sparkMats: {}, sparkGeo: null,
+
+  init() {
+    this.renderer = new THREE.WebGLRenderer({ canvas: $('#game'), antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 500);
+    this.clock = new THREE.Clock();
+    this.scene = new THREE.Scene();
+    this.resize();
+    addEventListener('resize', () => this.resize());
+    addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
+    if (window.visualViewport) visualViewport.addEventListener('resize', () => this.resize());
+  },
+  resize() {
+    const w = innerWidth, h = innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h; this.camera.fov = w < h ? 72 : 60; this.camera.updateProjectionMatrix();
+  },
+  setMode(name, opts) {
+    if (this.mode && this.mode.exit) this.mode.exit();
+    UI.hideAll(); UI.top(''); UI.hint(''); UI.sig = null; UI.setActions([]);
+    Input.onTap = null; Input.reset();
+    this.modeName = name; this.mode = this.modes[name];
+    this.mode.enter(opts || {});
+  },
+  go(name, opts) { UI.fade(() => this.setMode(name, opts)); },
+
+  newScene(bg) {
+    this.scene.traverse(o => {
+      if (o.geometry) o.geometry.dispose();
+      const m = o.material;
+      if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (x.map && !x.map._keep) x.map.dispose(); x.dispose(); });
+    });
+    this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(bg);
+    this.colliders = []; this.movers = []; this.interactables = []; this.particles = []; this.fireworks = []; this.ramps = [];
+    this.player = null; this.near = null; this.busy = false; this.time = 0; this.cam.override = null; this.cam.minPitch = -0.15;
+    this.sparkMats = {}; this.sparkGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+    this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.5, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
+    this.shadow.rotation.x = -Math.PI / 2; this.shadow.visible = false; this.scene.add(this.shadow);
+  },
+  // Caja con colisión. (x,y,z) = centro.
+  addBox(x, y, z, w, h, d, color, o) {
+    o = o || {};
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), o.material || mat(color, o.matOpts));
+    m.position.set(x, y, z); this.scene.add(m);
+    const c = { mesh: m, hx: w / 2, hy: h / 2, hz: d / 2, vel: new V3(), bounce: o.bounce || 0, tag: o.tag || '', checkpoint: o.checkpoint || null };
+    if (!o.noCollide) this.colliders.push(c);
+    return c;
+  },
+  addMover(c, a, b, period, phase) {
+    this.movers.push({ c, a: new V3(a.x, a.y, a.z), b: new V3(b.x, b.y, b.z), period, phase: phase || 0, prev: new V3() });
+  },
+  // Rampa lisa que sube a lo largo de Z: de (z0,y0) a (z1,y1), entre x0 y x1. Se camina sin escalones.
+  addRamp(r) { r.vel = new V3(); this.ramps.push(r); return r; },
+  addInteract(it) { it.id = this.interactables.length; this.interactables.push(it); return it; },
+  spawnPlayer(style, x, y, z) {
+    const g = makeAvatar(style); this.scene.add(g);
+    this.player = {
+      group: g, style, pos: new V3(x, y, z), vel: new V3(), yaw: Math.PI, onGround: false, ground: null, moving: false,
+      speed: 7, jumpV: 11.5, r: 0.42, h: 1.9, checkpoint: new V3(x, y, z), canJump: true, jumpQ: 0, coyote: 0, slowT: 0, slowK: 1
+    };
+    this.cam.ty = y + 1.5;
+    return this.player;
+  },
+  // Reconstruye el avatar cuando llegan datos nuevos de Roblox
+  refreshAvatar() {
+    const p = this.player; if (!p || p.style === 'bot') return;
+    const old = p.group, g = makeAvatar(p.style);
+    g.position.copy(old.position); g.rotation.copy(old.rotation); g.visible = old.visible;
+    old.children.filter(c => c.isLight).forEach(c => g.add(c));     // conserva la luz de la cazadora
+    this.scene.remove(old);
+    old.traverse(o => {
+      if (o.geometry) o.geometry.dispose();
+      const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (x.map) x.map.dispose(); x.dispose(); });
+    });
+    this.scene.add(g); p.group = g;
+  },
+  teleport(x, y, z) { const p = this.player; p.pos.set(x, y, z); p.vel.set(0, 0, 0); this.cam.ty = y + 1.5; },
+
+  hitH(p) {
+    for (const c of this.colliders) {
+      const m = c.mesh.position;
+      if (m.y + c.hy <= p.pos.y + 0.4 || m.y - c.hy >= p.pos.y + p.h) continue;
+      if (Math.abs(p.pos.x - m.x) < c.hx + p.r && Math.abs(p.pos.z - m.z) < c.hz + p.r) return true;
+    }
+    return false;
+  },
+  updatePlayer(dt) {
+    const p = this.player; if (!p) return;
+    const mv = this.busy ? { x: 0, y: 0 } : Input.getMove();
+    const yaw = this.cam.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const wx = rx * mv.x + fx * mv.y, wz = rz * mv.x + fz * mv.y;
+    let sp = p.speed; if (p.slowT > 0) { p.slowT -= dt; sp *= p.slowK; }
+    p.vel.x = wx * sp; p.vel.z = wz * sp;
+    p.moving = Math.hypot(wx, wz) > 0.08;
+    if (p.moving) {
+      let d = Math.atan2(wx, wz) - p.yaw;
+      while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+      p.yaw += d * Math.min(1, dt * 14);
+    }
+    p.vel.y = Math.max(-40, p.vel.y - 30 * dt);
+    p.coyote = p.onGround ? 0.12 : p.coyote - dt;
+    if (p.jumpQ > 0) p.jumpQ -= dt;
+    if (p.jumpQ > 0 && p.coyote > 0 && p.canJump && !this.busy) { p.vel.y = p.jumpV; p.onGround = false; p.coyote = 0; p.jumpQ = 0; Sfx.jump(); }
+    if (p.onGround && p.ground) p.pos.addScaledVector(p.ground.vel, dt);
+    p.pos.x += p.vel.x * dt; if (this.hitH(p)) p.pos.x -= p.vel.x * dt;
+    p.pos.z += p.vel.z * dt; if (this.hitH(p)) p.pos.z -= p.vel.z * dt;
+    const prevY = p.pos.y; p.pos.y += p.vel.y * dt; p.onGround = false;
+    const rr = p.r * 0.7;
+    for (const c of this.colliders) {
+      const m = c.mesh.position;
+      if (Math.abs(p.pos.x - m.x) >= c.hx + rr || Math.abs(p.pos.z - m.z) >= c.hz + rr) continue;
+      const top = m.y + c.hy, bot = m.y - c.hy;
+      if (p.vel.y <= 0 && prevY >= top - 0.45 && p.pos.y <= top) {
+        p.pos.y = top;
+        if (c.bounce) { p.vel.y = c.bounce; c.squish = 1; Sfx.boing(); }
+        else { p.vel.y = 0; p.onGround = true; p.ground = c; if (c.checkpoint) p.checkpoint.copy(c.checkpoint); }
+      } else if (p.vel.y > 0 && prevY + p.h <= bot + 0.25 && p.pos.y + p.h > bot) { p.pos.y = bot - p.h; p.vel.y = 0; }
+    }
+    let onRamp = false;
+    for (const r of this.ramps) {
+      if (p.pos.x < r.x0 || p.pos.x > r.x1 || p.pos.z < r.z0 || p.pos.z > r.z1) continue;
+      const top = r.y0 + (p.pos.z - r.z0) / (r.z1 - r.z0) * (r.y1 - r.y0);
+      // Se pega a la rampa tanto al subir como al bajar (sin rebotes ni caídas a saltitos)
+      if (p.vel.y <= 0 && prevY >= top - 0.8 && p.pos.y <= top + (p.onRamp ? 0.6 : 0)) { p.pos.y = top; p.vel.y = 0; p.onGround = true; p.ground = r; onRamp = true; }
+    }
+    p.onRamp = onRamp;
+    if (p.pos.y < -30) { this.teleport(p.checkpoint.x, p.checkpoint.y + 0.5, p.checkpoint.z); Sfx.fall(); UI.toast('¡Ups! Otra vez 💪', 1200); }
+    p.group.position.copy(p.pos); p.group.rotation.y = p.yaw;
+    animAvatar(p.group, dt, p.moving, !p.onGround && Math.abs(p.vel.y) > 1.5);
+    // Sombra bajo la jugadora (ayuda a calcular los saltos)
+    let best = -1e9;
+    for (const c of this.colliders) {
+      const m = c.mesh.position, top = m.y + c.hy;
+      if (top <= p.pos.y + 0.1 && top > best && Math.abs(p.pos.x - m.x) < c.hx && Math.abs(p.pos.z - m.z) < c.hz) best = top;
+    }
+    for (const r of this.ramps) {
+      if (p.pos.x < r.x0 || p.pos.x > r.x1 || p.pos.z < r.z0 || p.pos.z > r.z1) continue;
+      const top = r.y0 + (p.pos.z - r.z0) / (r.z1 - r.z0) * (r.y1 - r.y0);
+      if (top <= p.pos.y + 0.1 && top > best) best = top;
+    }
+    if (best > -1e8) {
+      const s = clamp(1 - (p.pos.y - best) / 14, 0.35, 1);
+      this.shadow.visible = p.group.visible; this.shadow.position.set(p.pos.x, best + 0.04, p.pos.z); this.shadow.scale.setScalar(s);
+    } else this.shadow.visible = false;
+  },
+  updateCamera(dt) {
+    const c = this.cam, lk = Input.takeLook();
+    if (c.override) { c.override(this.camera, dt); return; }
+    const p = this.player; if (!p) return;
+    if (!this.busy) { c.yaw -= lk.x * 0.006; c.pitch = clamp(c.pitch + lk.y * 0.005, c.minPitch, 1.35); }
+    c.ty = lerp(c.ty, p.pos.y + (c.head || 1.5), Math.min(1, dt * 8));
+    // Zoom como en Roblox: rueda del ratón, pellizco con dos dedos o los botones ➕ ➖
+    const cp = Math.cos(c.pitch), D = c.dist * (c.zoom || 1);
+    this.camera.position.set(p.pos.x + Math.sin(c.yaw) * cp * D, c.ty + Math.sin(c.pitch) * D, p.pos.z + Math.cos(c.yaw) * cp * D);
+    this.camera.lookAt(p.pos.x, c.ty, p.pos.z);
+  },
+
+  // Texturas y sprites
+  emojiTex(ch) {
+    if (this.texCache[ch]) return this.texCache[ch];
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d'); x.font = '96px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ch, 64, 72);
+    const t = new THREE.CanvasTexture(c); t._keep = true; return this.texCache[ch] = t;
+  },
+  emojiSprite(ch, scale, o) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial(Object.assign({ map: this.emojiTex(ch), transparent: true, depthWrite: false }, o || {})));
+    s.scale.setScalar(scale || 1); return s;
+  },
+  textSprite(text, scale, color) {
+    const c = document.createElement('canvas'), x = c.getContext('2d'), f = 'bold 64px system-ui,"Segoe UI Emoji",sans-serif';
+    x.font = f; const w = Math.ceil(x.measureText(text).width) + 48; c.width = w; c.height = 100;
+    x.font = f; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    x.lineWidth = 12; x.strokeStyle = 'rgba(25,10,50,.9)'; x.strokeText(text, w / 2, 54);
+    x.fillStyle = color || '#fff'; x.fillText(text, w / 2, 54);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+    scale = scale || 1; s.scale.set(w / 100 * scale, scale, 1); return s;
+  },
+  imageTex(url) {
+    const t = new THREE.Texture(), im = new Image();
+    im.onload = () => { t.image = im; t.needsUpdate = true; }; im.src = url; return t;
+  },
+
+  // Partículas
+  puff(ch, pos, n, scale) {
+    for (let i = 0; i < (n || 4); i++) {
+      const s = this.emojiSprite(ch, scale || 0.6); s.position.copy(pos); s.position.x += rand(-0.4, 0.4); s.position.z += rand(-0.4, 0.4);
+      this.scene.add(s);
+      this.particles.push({ o: s, v: new V3(rand(-1, 1), rand(1.6, 3), rand(-1, 1)), g: 1.5, life: 1.1, max: 1.1, sprite: true });
+    }
+  },
+  sparks(pos, color, n, speed) {
+    const m = this.sparkMats[color] || (this.sparkMats[color] = new THREE.MeshBasicMaterial({ color }));
+    for (let i = 0; i < n; i++) {
+      const o = new THREE.Mesh(this.sparkGeo, m); o.position.copy(pos); this.scene.add(o);
+      const s = speed || 5;
+      this.particles.push({ o, v: new V3(rand(-s, s), rand(1, s * 1.3), rand(-s, s)), g: 14, life: rand(0.4, 0.8), max: 0.8 });
+    }
+  },
+  firework(pos, color) {
+    const n = 80, a = new Float32Array(n * 3), v = [];
+    for (let i = 0; i < n; i++) {
+      a[i * 3] = pos.x; a[i * 3 + 1] = pos.y; a[i * 3 + 2] = pos.z;
+      const th = Math.random() * Math.PI * 2, ph = Math.acos(rand(-1, 1)), sp = rand(6, 11);
+      v.push(Math.sin(ph) * Math.cos(th) * sp, Math.cos(ph) * sp, Math.sin(ph) * Math.sin(th) * sp);
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(a, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color, size: 0.7, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    pts.frustumCulled = false; this.scene.add(pts);
+    this.fireworks.push({ pts, v, life: 1.7 });
+  },
+  updateFx(dt) {
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i]; p.life -= dt;
+      p.o.position.addScaledVector(p.v, dt); p.v.y -= p.g * dt;
+      const k = clamp(p.life / p.max, 0, 1);
+      if (p.sprite) p.o.material.opacity = k; else p.o.scale.setScalar(k + 0.1);
+      if (p.life <= 0) { this.scene.remove(p.o); if (p.sprite) p.o.material.dispose(); this.particles.splice(i, 1); }
+    }
+    for (let i = this.fireworks.length - 1; i >= 0; i--) {
+      const f = this.fireworks[i]; f.life -= dt;
+      const a = f.pts.geometry.attributes.position.array, v = f.v, dr = Math.pow(0.25, dt);
+      for (let j = 0; j < v.length; j += 3) {
+        a[j] += v[j] * dt; a[j + 1] += v[j + 1] * dt; a[j + 2] += v[j + 2] * dt;
+        v[j] *= dr; v[j + 1] = v[j + 1] * dr - 2.5 * dt; v[j + 2] *= dr;
+      }
+      f.pts.geometry.attributes.position.needsUpdate = true; f.pts.material.opacity = clamp(f.life / 1.2, 0, 1);
+      if (f.life <= 0) { this.scene.remove(f.pts); f.pts.geometry.dispose(); f.pts.material.dispose(); this.fireworks.splice(i, 1); }
+    }
+  },
+
+  frame() {
+    requestAnimationFrame(() => this.frame());
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    if (!this.mode) { this.renderer.render(this.scene, this.camera); return; }
+    this.time += dt;
+    for (const m of this.movers) {
+      const k = 0.5 - 0.5 * Math.cos((this.time / m.period + m.phase) * Math.PI * 2), pos = m.c.mesh.position;
+      m.prev.copy(pos); pos.lerpVectors(m.a, m.b, k); m.c.vel.copy(pos).sub(m.prev).divideScalar(dt || 0.016);
+    }
+    this.updatePlayer(dt);
+    if (this.mode.update) this.mode.update(dt);
+    this.near = null;
+    if (!this.busy && this.player) {
+      const p = this.player.pos; let best = 1e9;
+      for (const it of this.interactables) {
+        if (it.cond && !it.cond()) continue;
+        const d = Math.hypot(p.x - it.x, p.y - it.y, p.z - it.z);
+        if (d < it.r && d < best) { best = d; this.near = it; }
+      }
+    }
+    UI.setActions(this.busy || !this.mode.actions ? [] : this.mode.actions());
+    this.updateFx(dt);
+    this.updateCamera(dt);
+    this.renderer.render(this.scene, this.camera);
+  }
+};
+
+/* -------------------------------------------------------------- CORREO */
+// Envía un correo silencioso a través de Web3Forms. Devuelve true si se envió.
+async function notificarPorCorreo(evento, datos) {
+  const key = CONFIG.WEB3FORMS_ACCESS_KEY;
+  if (!key || key.indexOf('PEGA_AQUI') === 0) { console.info('[correo] Sin access key configurada; no se envía.', evento, datos); return false; }
+  try {
+    const r = await fetch('https://api.web3forms.com/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(Object.assign({ access_key: key, subject: '🎮 ' + evento, from_name: 'Aventura de Diciembre' }, datos))
+    });
+    const j = await r.json().catch(() => ({}));
+    return !!(r.ok && j.success !== false);
+  } catch (e) { console.warn('[correo] Falló el envío', e); return false; }
+}
+// Miniatura JPEG en Base64 (el plan gratis de Web3Forms no admite adjuntos, así que viaja como texto)
+function miniatura(dataUrl, size) {
+  return new Promise(res => {
+    if (!dataUrl) return res('');
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement('canvas'); c.width = c.height = size;
+      const x = c.getContext('2d'); x.fillStyle = '#fffaf2'; x.fillRect(0, 0, size, size); x.drawImage(im, 0, 0, size, size);
+      res(c.toDataURL('image/jpeg', 0.55));
+    };
+    im.onerror = () => res(''); im.src = dataUrl;
+  });
+}
+// Reconstruye una imagen a partir de lo que se pegue: Base64 con saltos de línea de Gmail,
+// con o sin prefijo data:, o incluso el enlace completo "#verdibujo=...". Devuelve '' si no hay nada útil.
+function limpiarBase64(texto) {
+  let v = String(texto || '').replace(/\s+/g, '');
+  const k = v.indexOf('#verdibujo=');
+  if (k >= 0) { v = v.slice(k + 11); try { v = decodeURIComponent(v); } catch (e) { } v = v.replace(/\s+/g, ''); }
+  let mime = 'image/jpeg';
+  const p = v.match(/^data:(image\/[a-z0-9.+-]+);base64,/i);
+  if (p) { mime = p[1]; v = v.slice(p[0].length); }
+  v = v.replace(/[^A-Za-z0-9+/=]/g, '');
+  if (v.length < 16) return '';
+  if (v.indexOf('iVBOR') === 0) mime = 'image/png';
+  return 'data:' + mime + ';base64,' + v;
+}
+
+// Un correo por cada paso que ella da. No hay ningún bloqueo guardado: solo un freno en memoria
+// para que un doble toque (o veinte abrazos seguidos a la Michi) no dispare veinte correos.
+const Correo = {
+  ultimo: {},
+  respuestas() { return (Save.data.ep1.answers || []).map((a, i) => `${i + 1}. ${a.q}\n   → ${a.a}`).join('\n\n') || '(sin respuestas)'; },
+  mascota() { const m = CONFIG.MASCOTAS[Save.data.ep1.pet]; return m ? `${m.emoji} ${m.nombre} (${m.desc})` : '(ninguna)'; },
+  enlace(base64) { const limpio = String(base64).replace(/\s+/g, ''); return window.location.origin + window.location.pathname + '#verdibujo=' + encodeURIComponent(limpio); },
+  enviar(clave, evento, datos, cadaMs) {
+    const n = Date.now();
+    if (this.ultimo[clave] && n - this.ultimo[clave] < (cadaMs || 6000)) return Promise.resolve(false);
+    this.ultimo[clave] = n;
+    return notificarPorCorreo(evento, Object.assign({ fecha: new Date().toLocaleString() }, datos));
+  },
+  async dibujos() {
+    const S = Save.data.ep1, datos = { mensaje: '¡Terminó sus 3 dibujos en el Estudio de Pintura!' };
+    for (let i = 0; i < 3; i++) {
+      const mini = await miniatura((S.drawings || [])[i], 180), b64 = mini.split(',')[1] || '';
+      datos[`dibujo_${i + 1}_tema`] = CONFIG.DIBUJOS[i] || '';
+      datos[`dibujo_${i + 1}_enlace`] = b64 ? this.enlace(b64) : '(sin dibujo)';
+      datos[`dibujo_${i + 1}_base64`] = b64 || '(sin dibujo)';
+    }
+    return this.enviar('dibujos', 'Completó los 3 dibujos 🎨', datos);
+  },
+  oraculo(predicciones) {
+    return this.enviar('oraculo', 'Usó el escáner del Oráculo 🔮', {
+      mensaje: 'Puso el dedo en el escáner y respondió las preguntas.',
+      predicciones_que_vio: (predicciones || []).join('\n') || '(ninguna)', respuestas: this.respuestas()
+    });
+  },
+  adopcion() { return this.enviar('mascota', 'Adoptó a su mascota 🐾', { mascota_elegida: this.mascota() }); },
+  casa(clave, accion, cadaMs) { return this.enviar('casa_' + clave, 'Casa Cyberpunk: ' + accion, { mensaje: accion }, cadaMs); },
+  cofre() {
+    return this.enviar('cofre', 'Abrió el Cofre del 24 🎁', {
+      mensaje: '¡Abrió los 3 candados y el Cofre del 24!', mascota_elegida: this.mascota(), respuestas: this.respuestas()
+    });
+  },
+  ep2() {
+    return this.enviar('ep2', 'Completó el Episodio 2 (31 de diciembre) 🎆', {
+      mensaje: '¡Colgó a los 3 intrusos en el modo Distrito y abrió el regalo final del 31!',
+      mascota: this.mascota(), respuestas_del_24: this.respuestas()
+    });
+  }
+};
+
+
+/* ===== js\roblox.js ===== */
+'use strict';
+/* =====================================================================
+   AVATAR REAL DE ROBLOX — sin iniciar sesión.
+   Cada vez que abre el juego se descargan sus miniaturas públicas
+   (cuerpo completo y, si responde, retrato). Como Roblox no deja usarlas
+   directo desde una web, pasan por dos proxies configurables en config.js:
+     · ROBLOX_PROXY → las APIs (colores del cuerpo y direcciones de imagen)
+     · IMG_PROXY    → las imágenes PNG, con permiso para leerlas y usarlas en 3D
+   De la imagen se saca sola: dónde está la cabeza, el torso y los pies,
+   y los colores reales de pelo, gorro, ropa y piernas.
+   ===================================================================== */
+const Roblox = {
+  KEY: 'roblox_look_v2',
+  look: { skin: '#ffd9bf', hair: '#5a2d0c', top: '#5a2d0c', shirt: '#ff6fb5', pants: '#7a6cff' },
+  full: null, head: null, fullCors: false, headCors: false, fullUrl: '', headUrl: '', live: false, subs: [],
+  // Recuadros (en fracciones de la imagen) por defecto; analyze() los ajusta a su pose real
+  box: { x0: 0.2, y0: 0.05, x1: 0.8, y1: 0.97, cx: 0.5 },
+  hbox: { x: 0.33, y: 0.05, w: 0.34, h: 0.3 },
+  tbox: { x: 0.38, y: 0.36, w: 0.24, h: 0.24 },
+
+  num(k) { const n = parseInt(String(this.look[k]).replace('#', ''), 16); return isNaN(n) ? 0xffffff : n; },
+  onChange(fn) { this.subs.push(fn); },
+  emit() { this.subs.forEach(f => { try { f(); } catch (e) { console.warn(e); } }); },
+  wait(ms) { return new Promise(r => setTimeout(r, ms)); },
+
+  init() {
+    const R = CONFIG.AVATAR_RESPALDO || {};
+    this.look = { skin: R.piel || '#ffd9bf', hair: R.pelo || '#5a2d0c', top: R.pelo || '#5a2d0c', shirt: R.camisa || '#ff6fb5', pants: R.pantalon || '#7a6cff' };
+    try {
+      const c = JSON.parse(localStorage.getItem(this.KEY) || 'null');
+      if (c && c.id === String(CONFIG.ROBLOX_USER_ID)) { Object.assign(this.look, c.look); this.setImages(c.fullUrl, c.headUrl); }
+    } catch (e) { }
+    this.refresh();
+  },
+  async api(sub, path) {
+    for (let i = 0; i < 4; i++) {
+      try { const r = await fetch(`https://${sub}.${CONFIG.ROBLOX_PROXY}${path}`); if (r.ok) return await r.json(); } catch (e) { }
+      await this.wait(900 * (i + 1));
+    }
+    return null;
+  },
+  async thumb(kind, size) {
+    for (let i = 0; i < 3; i++) {
+      const j = await this.api('thumbnails', `/v1/users/${kind}?userIds=${encodeURIComponent(CONFIG.ROBLOX_USER_ID)}&size=${size}&format=Png&isCircular=false`);
+      const d = j && j.data && j.data[0];
+      if (d && d.state === 'Completed' && d.imageUrl) return d.imageUrl;
+      if (!j) return '';
+      await this.wait(1500);
+    }
+    return '';
+  },
+  // Carga una imagen probando: proxy de imágenes (legible) → directa legible → directa solo para mostrar
+  loadImg(url) {
+    return new Promise(res => {
+      if (!url) return res(null);
+      const P = CONFIG.IMG_PROXY, tries = [];
+      if (P) tries.push([P + encodeURIComponent(url), true]);
+      tries.push([url, true], [url, false]);
+      const next = () => {
+        const t = tries.shift(); if (!t) return res(null);
+        const im = new Image(); if (t[1]) im.crossOrigin = 'anonymous';
+        im.onload = () => res({ img: im, cors: t[1], src: t[0] }); im.onerror = next; im.src = t[0];
+      };
+      next();
+    });
+  },
+  async setImages(fullUrl, headUrl) {
+    const [f, h] = await Promise.all([this.loadImg(fullUrl), this.loadImg(headUrl)]);
+    if (f) { this.full = f.img; this.fullCors = f.cors; this.fullUrl = fullUrl; if (f.cors) this.analyze(f.img); }
+    if (h) { this.head = h.img; this.headCors = h.cors; this.headUrl = headUrl; }
+    if (f || h) {
+      const chip = $('#avatar-chip');
+      try {
+        const c = document.createElement('canvas'); c.width = c.height = 96;
+        this.drawHead(c.getContext('2d'), 48, 48, 92, 0); chip.src = c.toDataURL('image/png');
+      } catch (e) { chip.src = h ? h.src : f.src; }
+      chip.style.display = 'block';
+    }
+    this.emit();
+    return !!(f || h);
+  },
+  // Localiza figura, cabeza, torso y pies en la miniatura, y lee sus colores reales
+  analyze(img) {
+    try {
+      const N = 120, c = document.createElement('canvas'); c.width = c.height = N;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0, N, N);
+      const d = x.getImageData(0, 0, N, N).data, on = (px, py) => d[(py * N + px) * 4 + 3] > 120;
+      const rows = [];
+      let top = -1, bot = -1, left = N, right = 0;
+      for (let y = 0; y < N; y++) {
+        let a = -1, b = -1, n = 0, sx = 0;
+        for (let px = 0; px < N; px++) if (on(px, y)) { if (a < 0) a = px; b = px; n++; sx += px; }
+        rows.push({ a, b, n, sx });
+        if (n > 1) { if (top < 0) top = y; bot = y; left = Math.min(left, a); right = Math.max(right, b); }
+      }
+      if (top < 0 || bot - top < 20) return false;
+      const H = bot - top + 1, headH = Math.round(H * 0.31);
+      const centroid = (y0, y1) => { let n = 0, s = 0; for (let y = Math.max(0, y0); y <= Math.min(N - 1, y1); y++) { n += rows[y].n; s += rows[y].sx; } return n ? s / n : N / 2; };
+      const avg = (x0, y0, x1, y1) => {
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let y = Math.max(0, Math.round(y0)); y <= Math.min(N - 1, Math.round(y1)); y++)
+          for (let px = Math.max(0, Math.round(x0)); px <= Math.min(N - 1, Math.round(x1)); px++) {
+            const i = (y * N + px) * 4; if (d[i + 3] > 200) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+          }
+        return n < 4 ? null : '#' + [r, g, b].map(v => Math.round(v / n).toString(16).padStart(2, '0')).join('');
+      };
+      const cxh = centroid(top + Math.round(headH * 0.35), top + headH);
+      this.hbox = { x: clamp((cxh - headH * 0.58) / N, 0, 1), y: clamp((top - 1) / N, 0, 1), w: headH * 1.16 / N, h: headH * 1.12 / N };
+      const ty0 = top + headH, th = Math.round(H * 0.27), cxt = centroid(ty0 + Math.round(th * 0.3), ty0 + th);
+      this.tbox = { x: clamp((cxt - th * 0.3) / N, 0, 1), y: ty0 / N, w: th * 0.84 / N, h: th / N };
+      this.box = { x0: left / N, y0: top / N, x1: (right + 1) / N, y1: (bot + 1) / N, cx: centroid(bot - Math.round(H * 0.1), bot) / N };
+      // Colores: gorro/copete (arriba), pelo (lateral a la altura de la barbilla), ropa (torso) y piernas
+      const cap = avg(cxh - headH * 0.2, top + 1, cxh + headH * 0.2, top + headH * 0.16);
+      let hr = 0, hg = 0, hb = 0, hn = 0;
+      for (let y = top + Math.round(headH * 0.8); y <= top + Math.round(headH * 1.05); y++) {
+        const R = rows[y]; if (!R || R.n < 3) continue;
+        for (let px = R.a; px <= R.a + Math.max(1, Math.round((R.b - R.a) * 0.2)); px++) { const i = (y * N + px) * 4; if (d[i + 3] > 200) { hr += d[i]; hg += d[i + 1]; hb += d[i + 2]; hn++; } }
+      }
+      const shirt = avg(cxt, ty0 + th * 0.35, cxt + th * 0.32, ty0 + th * 0.8), legs = avg(left, top + H * 0.84, right, top + H * 0.93);
+      if (cap) this.look.top = cap;
+      if (hn > 3) this.look.hair = '#' + [hr, hg, hb].map(v => Math.round(v / hn).toString(16).padStart(2, '0')).join('');
+      if (shirt) this.look.shirt = shirt;
+      if (legs) this.look.pants = legs;
+      return true;
+    } catch (e) { return false; }
+  },
+  async refresh() {
+    const id = String(CONFIG.ROBLOX_USER_ID || '');
+    if (!id || !CONFIG.ROBLOX_PROXY) return;
+    const av = await this.api('avatar', `/v2/avatar/users/${encodeURIComponent(id)}/avatar`);
+    if (av && av.bodyColor3s) { this.look.skin = '#' + av.bodyColor3s.headColor3; this.live = true; this.emit(); }
+    const fullUrl = await this.thumb('avatar', '720x720'), headUrl = await this.thumb('avatar-headshot', '420x420');
+    if (fullUrl || headUrl) await this.setImages(fullUrl || this.fullUrl, headUrl || this.headUrl);
+    try { localStorage.setItem(this.KEY, JSON.stringify({ id, look: this.look, fullUrl: this.fullUrl, headUrl: this.headUrl })); } catch (e) { }
+  },
+
+  /* ---------------------------------------------------------- dibujo 2D */
+  headSrc() {
+    if (this.head) return { img: this.head, sx: 0, sy: 0, sw: this.head.naturalWidth || this.head.width, sh: this.head.naturalHeight || this.head.height };
+    if (this.full) { const W = this.full.naturalWidth || this.full.width, Hh = this.full.naturalHeight || this.full.height, b = this.hbox; return { img: this.full, sx: b.x * W, sy: b.y * Hh, sw: b.w * W, sh: b.h * Hh }; }
+    return null;
+  },
+  // Su cabeza real (con su pelo y accesorios), centrada en (cx,cy)
+  drawHead(x, cx, cy, size, rot) {
+    const s = this.headSrc(), L = this.look;
+    x.save(); x.translate(cx, cy); if (rot) x.rotate(rot);
+    if (s) {
+      const h = size * s.sh / s.sw;
+      x.beginPath(); x.ellipse(0, 0, size * 0.5, h * 0.5, 0, 0, 7); x.clip();
+      x.drawImage(s.img, s.sx, s.sy, s.sw, s.sh, -size / 2, -h / 2, size, h);
+    } else {
+      const u = size / 56;
+      x.fillStyle = L.hair; x.fillRect(-22 * u, -24 * u, 44 * u, 48 * u); x.fillStyle = L.skin; x.fillRect(-16 * u, -14 * u, 32 * u, 32 * u);
+      x.fillStyle = '#2a1a1a'; x.fillRect(-9 * u, -2 * u, 5 * u, 7 * u); x.fillRect(4 * u, -2 * u, 5 * u, 7 * u); x.fillStyle = '#d94a6a'; x.fillRect(-5 * u, 10 * u, 10 * u, 2 * u);
+    }
+    x.restore();
+  },
+  // Su cabeza vista por detrás: melena de su color y copete/gorro
+  drawHeadBack(x, cx, cy, size, rot) {
+    const L = this.look;
+    x.save(); x.translate(cx, cy); if (rot) x.rotate(rot);
+    x.fillStyle = L.hair; x.beginPath(); x.ellipse(0, 2, size * 0.43, size * 0.47, 0, 0, 7); x.fill();
+    x.fillStyle = L.top; x.beginPath(); x.ellipse(0, -size * 0.2, size * 0.45, size * 0.3, 0, Math.PI, Math.PI * 2); x.fill();
+    x.strokeStyle = 'rgba(0,0,0,0.13)'; x.lineWidth = 1.5;
+    [-0.2, 0, 0.2].forEach(k => { x.beginPath(); x.moveTo(size * k, -size * 0.05); x.quadraticCurveTo(size * k * 1.3, size * 0.2, size * k * 1.1, size * 0.45); x.stroke(); });
+    x.restore();
+  },
+  // Su avatar completo tal como sale en su perfil, de pie sobre (px,py) con la altura indicada
+  drawFull(x, px, py, hgt, flip, rot) {
+    const im = this.full, b = this.box, D = hgt / (b.y1 - b.y0);
+    x.save(); x.translate(px, py); if (rot) x.rotate(rot); x.scale(flip || 1, 1);
+    x.drawImage(im, -b.cx * D, -b.y1 * D, D, D);
+    x.restore();
+  },
+
+  /* -------------------------------------------------------- texturas 3D */
+  tex(kind) {
+    if (!this.full || !this.fullCors) return null;
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 256;
+      const x = c.getContext('2d'), W = this.full.naturalWidth, Hh = this.full.naturalHeight;
+      if (kind === 'head') {
+        if (this.head && !this.headCors) { const b = this.hbox; x.beginPath(); x.ellipse(128, 128, 126, 126, 0, 0, 7); x.clip(); x.drawImage(this.full, b.x * W, b.y * Hh, b.w * W, b.h * Hh, 0, 0, 256, 256); }
+        else this.drawHead(x, 128, 128, 252, 0);
+      } else {
+        const b = this.tbox; x.fillStyle = this.look.shirt; x.fillRect(0, 0, 256, 256);
+        x.drawImage(this.full, b.x * W, b.y * Hh, b.w * W, b.h * Hh, 0, 0, 256, 256);
+      }
+      c.toDataURL();   // si la imagen no es legible esto lanza y se usa el color liso
+      return new THREE.CanvasTexture(c);
+    } catch (e) { return null; }
+  }
+};
+
+/* =====================================================================
+   MODELO 3D REAL DE SU AVATAR (OBJ + MTL + texturas de Roblox).
+   El mismo modelo se usa en el mundo 3D (lobby, cacería, final) y se
+   renderiza en vivo dentro del Cuarto 2D, girándolo según la pose.
+   ===================================================================== */
+const Avatar3D = {
+  ready: false, failed: false, tpl: null, H: 1.95, subs: [], r2: null,
+  onReady(fn) { this.subs.push(fn); },
+  // Roblox reparte cada archivo en t0…t7.rbxcdn.com según su hash
+  cdn(hash) { let s = 31; for (let i = 0; i < hash.length; i++) s ^= hash.charCodeAt(i); return `https://t${s % 8}.rbxcdn.com/${hash}`; },
+  async text(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + ' → ' + r.status); return r.text(); },
+  img(url) { return new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = url; }); },
+
+  async load() {
+    const M = CONFIG.AVATAR_MODELO;
+    try {
+      if (!M || !THREE.OBJLoader || !THREE.MTLLoader) throw new Error('faltan los cargadores OBJ/MTL');
+      let mtl, obj, texUrl;
+      try {            // 1) copia local
+        mtl = await this.text(M.local + 'avatar.mtl'); if (mtl.indexOf('newmtl') < 0) throw new Error('mtl local inválido');
+        obj = await this.text(M.local + 'avatar.obj'); texUrl = h => M.local + h + '.png';
+      } catch (e) {    // 2) directo de rbxcdn
+        mtl = await this.text(this.cdn(M.mtl)); obj = await this.text(this.cdn(M.obj)); texUrl = h => this.cdn(h);
+      }
+      // Cada hash de textura del .mtl se cambia por su dirección completa; fuera map_d y d (transparencias rotas)
+      const hashes = [...new Set((mtl.match(/^\s*map_Kd\s+(\S+)/gim) || []).map(l => l.trim().split(/\s+/)[1]))];
+      hashes.forEach(h => { mtl = mtl.split(h).join(texUrl(h)); });
+      mtl = mtl.split('\n').filter(l => !/^\s*(map_d|d)\s/i.test(l)).join('\n');
+      const loader = new THREE.MTLLoader(); loader.setCrossOrigin('anonymous');
+      const mats = loader.parse(mtl, ''); mats.preload();
+      const o = new THREE.OBJLoader().setMaterials(mats).parse(obj);
+
+      // Materiales opacos, de doble cara y sin teñir. La textura de Roblox va "encima" del color del
+      // cuerpo, así que se funde con ese color en un lienzo para que la piel no salga negra.
+      const jobs = [];
+      Object.keys(mats.materialsInfo).forEach(name => {
+        const info = mats.materialsInfo[name], mt = mats.materials[name]; if (!mt) return;
+        const kd = (info.kd || [1, 1, 1]).map(v => Math.round(clamp(v, 0, 1) * 255));
+        mt.transparent = false; mt.opacity = 1; mt.depthWrite = true; mt.side = THREE.DoubleSide; mt.alphaTest = 0;
+        mt.color.setHex(0xffffff); if (mt.specular) mt.specular.setHex(0x111111); mt.shininess = 6;
+        if (info.map_kd) jobs.push(this.img(info.map_kd).then(im => {
+          if (!im) { mt.color.setRGB(kd[0] / 255, kd[1] / 255, kd[2] / 255); mt.map = null; mt.needsUpdate = true; return; }
+          const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+          const x = c.getContext('2d'); x.fillStyle = `rgb(${kd[0]},${kd[1]},${kd[2]})`; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0);
+          const t = new THREE.CanvasTexture(c); t._keep = true; mt.map = t; mt.needsUpdate = true;
+        }));
+      });
+      // Centrado: en el OBJ de Roblox la altura va de ~100 a ~105; se restan el centro en X/Z y el mínimo en Y
+      // para que los pies pisen y = 0, y se gira media vuelta para que mire hacia adelante.
+      const box = new THREE.Box3().setFromObject(o), c = box.getCenter(new V3()), h = box.max.y - box.min.y;
+      this.rigged = this.rig(o, box);
+      o.position.set(-c.x, -box.min.y, -c.z);
+      const turn = new THREE.Group(); turn.add(o); turn.rotation.y = Math.PI;
+      const root = new THREE.Group(); root.add(turn); root.scale.setScalar(this.H / h);
+      await Promise.all(jobs);
+      this.tpl = root; this.ready = true;
+      this.subs.forEach(f => { try { f(); } catch (e) { console.warn(e); } });
+    } catch (e) { this.failed = true; console.warn('[avatar 3D] No se pudo cargar el modelo:', e); }
+  },
+  make() { return this.tpl.clone(); },
+
+  /* Articulación: el OBJ trae las 15 piezas del cuerpo por separado (Player1…15) en pose neutra.
+     Se reconocen por su posición (brazos a los lados, piernas abajo, cabeza arriba) y se cuelgan de
+     pivotes en hombros, codos, caderas, rodillas y cuello. Pelo y gorro siguen a la cabeza. */
+  JOINTS: ['armA', 'armA2', 'armB', 'armB2', 'legA', 'legA2', 'legB', 'legB2', 'head'],
+  rig(o, box) {
+    try {
+      const h = box.max.y - box.min.y, c = box.getCenter(new V3()), P = [];
+      o.children.forEach(m => {
+        if (!m.isMesh) return; m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox;
+        if (/^Player/i.test(m.name)) P.push({ m, b, cx: ((b.min.x + b.max.x) / 2 - c.x) / h, cy: ((b.min.y + b.max.y) / 2 - box.min.y) / h });
+      });
+      const legs = P.filter(p => p.cy < 0.33), arms = P.filter(p => p.cy >= 0.33 && Math.abs(p.cx) > 0.1);
+      const mid = P.filter(p => p.cy >= 0.33 && Math.abs(p.cx) <= 0.1).sort((a, b) => a.cy - b.cy);
+      const side = (arr, s) => arr.filter(p => (p.cx >= 0 ? 1 : -1) === s).sort((a, b) => b.cy - a.cy);   // de arriba abajo
+      const sets = { armA: side(arms, 1), armB: side(arms, -1), legA: side(legs, 1), legB: side(legs, -1) };
+      if (Object.keys(sets).some(k => sets[k].length !== 3) || mid.length < 2) return false;
+      const zero = new V3(), mx = b => (b.min.x + b.max.x) / 2, mz = b => (b.min.z + b.max.z) / 2;
+      const piv = (name, pos, parent, ppos) => { const g = new THREE.Group(); g.name = name; g.position.copy(pos).sub(ppos || zero); parent.add(g); return g; };
+      const hang = (m, pos, g) => { m.position.copy(pos).multiplyScalar(-1); g.add(m); };
+      Object.keys(sets).forEach(k => {
+        const u = sets[k][0], l = sets[k][1], e = sets[k][2], arm = k[0] === 'a', s = u.cx >= 0 ? 1 : -1;
+        const top = new V3(arm ? (s > 0 ? u.b.min.x : u.b.max.x) + s * 0.02 * h : mx(u.b), u.b.max.y - 0.02 * h, mz(u.b));
+        const mid2 = new V3(arm ? ((s > 0 ? u.b.max.x : u.b.min.x) + (s > 0 ? l.b.min.x : l.b.max.x)) / 2 : mx(l.b), (u.b.min.y + l.b.max.y) / 2, mz(l.b));
+        const g1 = piv(k, top, o), g2 = piv(k + '2', mid2, g1, top);
+        hang(u.m, top, g1); hang(l.m, mid2, g2); hang(e.m, mid2, g2);
+      });
+      const hd = mid[mid.length - 1], neck = new V3(mx(hd.b), hd.b.min.y + 0.02 * h, mz(hd.b)), gh = piv('head', neck, o);
+      hang(hd.m, neck, gh);
+      o.children.slice().forEach(m => { if (m.isMesh && !/^Player/i.test(m.name)) hang(m, neck, gh); });
+      return true;
+    } catch (e) { console.warn('[avatar 3D] sin articulación:', e); return false; }
+  },
+  // Coloca las articulaciones. Cada valor es un giro en radianes: armA = hombro adelante/atrás, armAz = hacia
+  // afuera/arriba, armA2 = codo… Lo que no se indique vuelve a su posición neutra.
+  pose(model, p) {
+    if (!this.rigged || !model) return;
+    let j = model.userData.j;
+    if (!j) { j = model.userData.j = {}; this.JOINTS.forEach(n => { j[n] = model.getObjectByName(n); }); }
+    p = p || {};
+    this.JOINTS.forEach(n => { const g = j[n]; if (g) g.rotation.set(p[n] || 0, p[n + 'y'] || 0, p[n + 'z'] || 0); });
+  },
+
+  // Render en vivo para el Cuarto 2D: un mini-escenario propio con cámara ortográfica y fondo transparente
+  setup2D() {
+    const cv = this.cv = document.createElement('canvas'); cv.width = cv.height = 400;
+    this.r2 = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true }); this.r2.setClearColor(0x000000, 0);
+    this.sc = new THREE.Scene();
+    this.sc.add(new THREE.HemisphereLight(0xffffff, 0x9988bb, 1.0));
+    const d = new THREE.DirectionalLight(0xffffff, 0.45); d.position.set(2, 5, 8); this.sc.add(d);
+    this.m2 = this.make(); this.sc.add(this.m2);
+    const V = this.H * 0.65;
+    this.cam2 = new THREE.OrthographicCamera(-V, V, V, -V, 0.1, 50);
+    this.cam2.position.set(0, this.H * 0.6, 12); this.cam2.lookAt(0, this.H * 0.6, 0);
+  },
+  // Dibuja el modelo en un lienzo 2D con los pies en (px,py) y la altura indicada. yaw 0 = de frente, π = de espaldas.
+  blit(x, px, py, hgt, yaw, tilt, pose) {
+    if (!this.r2) this.setup2D();
+    this.pose(this.m2, pose);
+    this.m2.rotation.y = yaw || 0; this.r2.render(this.sc, this.cam2);
+    const D = hgt * 1.3;
+    x.save(); x.translate(px, py); if (tilt) x.rotate(tilt);
+    x.drawImage(this.cv, -D / 2, -D * (1.25 / 1.3), D, D);
+    x.restore();
+  }
+};
+
+
+/* ===== js\room.js ===== */
+'use strict';
+/* =====================================================================
+   CASA NEGRA: DEPARTAMENTO CYBERPUNK 2D
+   100 % tocar-y-listo: sin joystick ni botones. Ella toca un objeto y su
+   avatar camina hasta ahí y hace la animación sola.
+   ===================================================================== */
+const Room = {
+  W: 1200, H: 576, S: 176, FLOOR: 494, AH: 150,
+  // Climas del ventanal (se cambian tocándolo)
+  WEATHER: ['🌧️ Lluvia nocturna', '🌅 Amanecer / Día', '🌇 Atardecer cálido', '✨ Noche estrellada'],
+  RAIN: 0, DAY: 1, SUNSET: 2, NIGHT: 3,
+  PANES: [[398, 142, 104, 256], [508, 142, 266, 256], [780, 142, 112, 256]],
+  // Lugares por donde anda la Michi
+  SPOTS: {
+    window: { x: 766, y: 399 }, vanity: { x: 478, y: 363 }, sofa: { x: 132, y: 372 },
+    bed: { x: 940, y: 398, walkTo: 1004, loaf: true }, floorA: { x: 372, y: 494 }, floorB: { x: 846, y: 494 }
+  },
+  SOFA: { x: 186, hx: 258, sy: 418 }, BED: { x: 948, hx: 1118, sy: 404 }, VANITY: 408, JUKE: 621, MIRROR: { x: 431, y: 300 },
+  cv: null, ctx: null, bg: null, city: [], weather: 0, t: 0, s: 1, ox: 0, oy: 0, cam: 0, maxCam: 0, manual: 0, ptr: null,
+  av: null, cat: null, fx: [], glows: [], playing: false, hintT: 0, ready: false, zT: 0,
+
+  /* ------------------------------------------------------------ ciclo */
+  init() {
+    this.ready = true;
+    const cv = this.cv = $('#room-canvas'); this.ctx = cv.getContext('2d');
+    cv.addEventListener('pointerdown', e => {
+      e.preventDefault(); Sfx.init();
+      try { cv.setPointerCapture(e.pointerId); } catch (_) { }
+      this.ptr = { id: e.pointerId, x: e.clientX, x0: e.clientX, y0: e.clientY, drag: false };
+    });
+    cv.addEventListener('pointermove', e => {
+      const p = this.ptr; if (!p || p.id !== e.pointerId) return;
+      if (!p.drag && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 12) p.drag = true;
+      if (p.drag && this.maxCam > 0) { this.cam = clamp(this.cam - (e.clientX - p.x) / this.s, 0, this.maxCam); this.manual = 3.5; }
+      p.x = e.clientX;
+    });
+    const up = e => {
+      const p = this.ptr; if (!p || p.id !== e.pointerId) return; this.ptr = null;
+      if (!p.drag && e.type === 'pointerup') this.tap((e.clientX - this.ox) / this.s, (e.clientY - this.oy) / this.s);
+    };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('contextmenu', e => e.preventDefault());
+    $('#room-cancel').addEventListener('click', () => { Sfx.click(); $('#room-dialog').classList.remove('on'); });
+    $('#room-spotify').addEventListener('click', () => {
+      // El enlace se abre solo (es un <a target="_blank">): aquí solo se registra y se cierra el aviso
+      this.playing = true; $('#room-dialog').classList.remove('on');
+      Correo.casa('spotify', 'Tocó la consola verde y abrió Spotify 🎵', 30000);
+      this.say('🎵 Sonando tu playlist…');
+    });
+    this.buildBg(); for (let w = 0; w < 4; w++) this.city[w] = this.buildCity(w);
+  },
+  enter() {
+    G.newScene(0x05040c); G.busy = true;
+    if (!this.ready) this.init();
+    this.av = { x: 100, dir: 1, state: 'idle', target: 0, after: null, wt: 0, st: 0, pose: 'prone', cover: 0.3 };
+    const sp = this.SPOTS.window;
+    this.cat = { state: 'sit', spot: 'window', x: sp.x, y: sp.y, face: -1, t: 0, timer: rand(4, 7), segs: null, seg: 0, ph: 0, pose: 'sit', wag: 0, kind: 'walk', then: null };
+    this.weather = 0; this.fx = []; this.t = 0; this.playing = false; this.cam = 0; this.manual = 0; this.ptr = null;
+    $('#room-spotify').href = CONFIG.SPOTIFY_PLAYLIST_URL || 'https://open.spotify.com/';
+    $('#room-dialog').classList.remove('on');
+    UI.show('ov-room'); this.say('Toca cualquier cosa del cuarto ✨', 7);
+    Sfx.setMusic('finale');
+    Correo.casa('entrar', 'Entró a la Casa Cyberpunk 2D 🌆', 20000);
+  },
+  exit() { $('#room-dialog').classList.remove('on'); $('#room-msg').classList.remove('on'); this.noseT = 0; },
+  say(txt, secs) { const h = $('#room-hint'); h.textContent = txt; h.style.opacity = 1; this.hintT = secs || 3; },
+  update(dt) { this.t += dt; this.step(dt); this.layout(dt); this.draw(); },
+
+  /* ----------------------------------------------------- toques y avatar */
+  tap(x, y) {
+    if ($('#room-dialog').classList.contains('on') || $('#room-msg').classList.contains('on')) return;
+    const a = this.av, c = this.cat, F = this.FLOOR;
+    if (a.state === 'hug') return;
+    if (x < 0 || x > this.W || y < 0 || y > this.H) return;
+    const inR = (x0, y0, x1, y1) => x > x0 && x < x1 && y > y0 && y < y1;
+    // La Michi: se puede tocar sentada o mientras camina por el piso
+    const catFree = c.state === 'sit' || (c.state === 'go' && c.kind === 'walk' && c.y > F - 3);
+    if (catFree && Math.hypot(x - c.x, y - (c.y - 28)) < 52) {
+      this.goTo(c.x + (a.x <= c.x ? -30 : 30), () => this.startHug());
+      c.state = 'wait'; c.pose = 'sit'; c.segs = null; return;
+    }
+    if (inR(-1, 225, 48, 500)) return this.goTo(64, () => G.go('lobby', { at: 'house' }));
+    if (inR(56, 366, 314, 462)) {
+      if (a.state === 'sofa') { a.pose = a.pose === 'prone' ? 'side' : 'prone'; a.st = 0; Sfx.pop(); return this.say(a.pose === 'prone' ? '📱 Boca abajo con el teléfono' : '📱 De ladito con el teléfono'); }
+      return this.goTo(this.SOFA.x, () => { this.av.state = 'sofa'; this.av.pose = 'prone'; this.av.st = 0; this.av.cover = this.weather === this.RAIN ? 0.3 : 0.2; this.say('📱 A ver el teléfono un rato'); });
+    }
+    if (inR(this.S + 348, 200, this.S + 540, 452)) return this.goTo(this.JUKE, () => { Sfx.pop(); $('#room-dialog').classList.add('on'); });
+    if (inR(this.S + 700, 328, this.W + 1, 505)) {
+      if (a.state === 'bed') { if (this.weather === this.SUNSET) { a.pose = a.pose === 'prone' ? 'side' : 'prone'; a.st = 0; Sfx.pop(); } return; }
+      return this.goTo(this.BED.x, () => { this.av.state = 'bed'; this.av.pose = 'side'; this.av.st = 0; this.zT = 0.6; this.say(this.bedSay()); });
+    }
+    if (inR(this.S + 163, 240, this.S + 336, 462)) {
+      if (a.state === 'makeup') return this.nariz();          // ya está frente al espejo: se toca la nariz
+      return this.goTo(this.VANITY, () => { this.av.state = 'makeup'; this.av.st = 0; this.say('💄 Retocándose… toca el espejo otra vez 👃', 6); });
+    }
+    if (inR(this.S + 394, 138, this.S + 896, 402)) {
+      this.weather = (this.weather + 1) % 4; Sfx.pop();
+      return this.say(this.WEATHER[this.weather] + (a.state === 'bed' ? ' · ' + this.bedSay() : ''));
+    }
+    if (y > F - 70) this.goTo(x, null);
+  },
+  // Frente al espejo se toca la nariz y dice que no le gusta… y alguien le contesta
+  nariz() {
+    const N = CONFIG.CUARTO_NARIZ || {}, m = $('#room-msg'); this.noseT = 60; Sfx.pop();
+    m.innerHTML = `<div id="room-ella">${esc(N.ella || 'Mi nariz es fea… me la voy a operar.')}</div>`; m.classList.add('on');
+    Correo.casa('nariz', 'Se tocó la nariz frente al espejo y leyó tu mensaje 💄', 20000);
+    setTimeout(() => {
+      if (G.mode !== this || !m.classList.contains('on')) return;
+      const w = document.createElement('div'); w.className = 'sys-win';
+      w.innerHTML = `<div class="sys-voz">[ ${esc(CONFIG.VOZ || '?????')} ]</div><div class="sys-body" id="room-resp"></div><button class="sys-btn" id="room-ok">[ 💖 ]</button>`;
+      m.appendChild(w); if (Sfx.sys) Sfx.sys();
+      const cancel = UI.typeText($('#room-resp'), N.respuesta || '', 32);
+      $('#room-resp').addEventListener('click', () => cancel(true));
+      $('#room-ok').addEventListener('click', () => { cancel(false); Sfx.click(); m.classList.remove('on'); this.noseT = 0; this.say('💄 Sonrió… y siguió arreglándose'); });
+    }, 2400);
+  },
+  bedSay() { return this.weather === this.SUNSET ? '📱 Despierta con el teléfono' : this.weather === this.NIGHT ? '😴 Dormida mirando la ciudad' : '😴 Dormidita'; },
+  goTo(x, after) {
+    const a = this.av, c = this.cat; if (a.state === 'hug') return;
+    if (c.state === 'wait') { c.state = 'sit'; c.timer = rand(2, 4); }     // dejó plantada a la Michi
+    if (a.state === 'bed') a.x = this.BED.x; if (a.state === 'makeup') a.x = this.VANITY; if (a.state === 'sofa') a.x = this.SOFA.x;
+    a.state = 'walk'; a.target = clamp(x, 62, this.W - 72); a.after = after || null; this.manual = 0;
+  },
+  startHug() {
+    const a = this.av, c = this.cat; if (c.state !== 'wait') return;
+    a.state = 'hug'; a.st = 0; a.dir = c.x >= a.x ? 1 : -1; c.state = 'held'; c.t = 0;
+    Sfx.growl(); this.say('😾 Grrrr…');
+    Correo.casa('michi', 'Abrazó a la Michi 🐱 (y la Michi le gruñó)', 60000);
+  },
+  // Tras el abrazo la Michi se zafa y sale corriendo a OTRO punto del cuarto
+  releaseCat() {
+    const a = this.av, c = this.cat, names = Object.keys(this.SPOTS).filter(n => n !== c.spot);
+    const dest = names[Math.floor(Math.random() * names.length)];
+    a.state = 'idle'; a.st = 0; Sfx.meow();
+    this.catGo(dest, 'run');
+    this.say('🐱 ¡La Michi se escapó!');
+  },
+
+  /* --------------------------------------------- la Michi con vida propia */
+  // Arma el recorrido: bajar de un salto, cruzar el piso caminando y subir de un salto
+  catPath(tx, ty, speed, extra) {
+    const c = this.cat, F = this.FLOOR, segs = [], d = tx >= c.x ? 1 : -1;
+    let x = c.x, y = c.y;
+    if (y < F - 2) { const nx = x + d * 38; segs.push({ x0: x, y0: y, x1: nx, y1: F, dur: 0.34, hop: 20, kind: 'jump' }); x = nx; y = F; }
+    const up = ty < F - 2, fx = up ? tx - d * 38 : tx;
+    if (Math.abs(fx - x) > 2) { segs.push({ x0: x, y0: F, x1: fx, y1: F, dur: Math.abs(fx - x) / speed, hop: 0, kind: 'walk' }); x = fx; }
+    if (up) { segs.push({ x0: x, y0: F, x1: tx, y1: ty, dur: 0.5, hop: 46, kind: 'jump' }); x = tx; }
+    if (extra != null && Math.abs(extra - x) > 2) segs.push({ x0: x, y0: ty, x1: extra, y1: ty - 2, dur: Math.abs(extra - x) / (speed * 0.6), hop: 0, kind: 'walk' });
+    return segs;
+  },
+  catGo(name, gait) {
+    const c = this.cat, sp = this.SPOTS[name];
+    c.segs = this.catPath(sp.x, sp.y, gait === 'run' ? 430 : 118, sp.walkTo);
+    c.seg = 0; c.t = 0; c.state = 'go'; c.gait = gait; c.spot = name; c.pose = 'sit'; c.then = null;
+    if (!c.segs.length) { c.state = 'sit'; c.timer = rand(6, 10); }
+  },
+  // Sale por la puerta SALIR, desaparece unos segundos y vuelve maullando
+  catLeave() {
+    const c = this.cat;
+    c.segs = this.catPath(24, this.FLOOR, 118); c.seg = 0; c.t = 0; c.state = 'go'; c.gait = 'walk'; c.spot = 'door'; c.pose = 'sit';
+    c.then = () => { c.state = 'out'; c.timer = rand(4, 5); };
+  },
+  catThink() {
+    const c = this.cat;
+    if (Math.random() < 0.22 && c.spot !== 'door') return this.catLeave();
+    const names = Object.keys(this.SPOTS).filter(n => n !== c.spot);
+    this.catGo(names[Math.floor(Math.random() * names.length)], 'walk');
+  },
+  stepCat(dt) {
+    const c = this.cat, a = this.av, F = this.FLOOR;
+    c.t += dt; if (c.wag > 0) c.wag -= dt;
+    if (c.state === 'held') { c.x = a.x + a.dir * 5; c.y = F - 60; c.face = -a.dir; return; }
+    if (c.state === 'wait') return;
+    if (c.state === 'out') {
+      c.timer -= dt;
+      if (c.timer <= 0) { c.x = 24; c.y = F; c.spot = 'door'; Sfx.meow(); c.wag = 4; this.say('🐱 ¡Miau! La Michi volvió'); this.catGo(Math.random() < 0.5 ? 'floorA' : 'sofa', 'walk'); }
+      return;
+    }
+    if (c.state === 'sit') { c.timer -= dt; if (c.timer <= 0) this.catThink(); return; }
+    // en movimiento
+    let s = c.segs[c.seg];
+    while (s && c.t >= s.dur) { c.t -= s.dur; s = c.segs[++c.seg]; }
+    if (!s) {
+      const last = c.segs[c.segs.length - 1]; if (last) { c.x = last.x1; c.y = last.y1; }
+      const sp = this.SPOTS[c.spot];
+      c.state = 'sit'; c.timer = rand(6, 10); c.pose = sp && sp.loaf ? 'loaf' : 'sit'; c.t = 0;
+      if (c.spot === 'window') c.face = -1; else if (c.spot === 'vanity') c.face = 1;
+      const f = c.then; c.then = null; if (f) f();
+      return;
+    }
+    const u = c.t / s.dur, px = c.x;
+    c.x = lerp(s.x0, s.x1, u); c.y = lerp(s.y0, s.y1, u) - Math.sin(u * Math.PI) * s.hop; c.kind = s.kind;
+    if (Math.abs(s.x1 - s.x0) > 1) c.face = s.x1 > s.x0 ? 1 : -1;
+    c.ph += Math.abs(c.x - px) * 0.16;
+  },
+
+  step(dt) {
+    const a = this.av, F = this.FLOOR, w = this.weather;
+    a.st += dt;
+    if (a.state === 'walk') {
+      const d = a.target - a.x, v = 245 * dt; a.wt += dt * 10; if (Math.abs(d) > 1) a.dir = d > 0 ? 1 : -1;
+      if (Math.abs(d) <= v) { a.x = a.target; a.state = 'idle'; a.st = 0; const f = a.after; a.after = null; if (f) f(); }
+      else a.x += Math.sign(d) * v;
+    }
+    if (a.state === 'hug') {
+      if (Math.random() < dt * 3) this.puff('💗', a.x + rand(-24, 24), F - 130, 15);
+      if (a.st > 2.8) this.releaseCat();
+    }
+    if (a.state === 'makeup' && Math.random() < dt * 8) this.puff(Math.random() < 0.5 ? '✨' : '✦', this.VANITY + rand(-34, 34), 322 + rand(-30, 18), rand(10, 17), '#ffd6f3');
+    // Manta del sillón: con lluvia la tapa hasta los hombros; si no, solo piernas
+    if (a.state === 'sofa') a.cover = lerp(a.cover, w === this.RAIN ? 1 : 0.2, Math.min(1, dt * 1.6));
+    if (a.state === 'bed') {
+      const awake = w === this.SUNSET;
+      a.cover = lerp(a.cover, awake ? 0.55 : 1, Math.min(1, dt * 1.6));
+      if (awake && a.st > 11) { a.pose = a.pose === 'prone' ? 'side' : 'prone'; a.st = 0; }   // cambia de postura sola
+      if (!awake) { this.zT -= dt; if (this.zT <= 0) { this.zT = 1.3; this.puff('z', this.BED.hx - 8, 350, 17, '#cfe8ff'); } }
+    }
+    if (this.playing && Math.random() < dt * 2.5) this.puff(Math.random() < 0.5 ? '♪' : '♫', this.JUKE + rand(-50, 50), 215, 17, '#6dffab');
+    this.stepCat(dt);
+    for (let i = this.fx.length - 1; i >= 0; i--) { const p = this.fx[i]; p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.life <= 0) this.fx.splice(i, 1); }
+    if (this.hintT > 0) { this.hintT -= dt; if (this.hintT <= 0) $('#room-hint').style.opacity = 0; }
+  },
+  puff(ch, x, y, size, color) { if (this.fx.length < 60) this.fx.push({ ch, x, y, vx: rand(-10, 10), vy: rand(-34, -18), life: 1.3, size: size || 14, color: color || '#fff' }); },
+  // Encaja el cuarto en la pantalla. En vertical se amplía y la cámara sigue al avatar (se puede arrastrar).
+  layout(dt) {
+    const cv = this.cv, vw = innerWidth, vh = innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const pw = Math.round(vw * dpr), ph = Math.round(vh * dpr);
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    const sFit = vw / this.W, sFull = vh / this.H;
+    this.s = vw / vh >= 1.3 ? Math.min(sFit, sFull) : Math.min(sFull, sFit * 3.2);
+    const viewW = vw / this.s; this.maxCam = Math.max(0, this.W - viewW); this.dpr = dpr;
+    if (this.maxCam <= 0) { this.cam = 0; this.ox = (vw - this.W * this.s) / 2; }
+    else {
+      if (this.manual > 0) this.manual -= dt;
+      else {
+        const a = this.av, f = a.state === 'bed' ? this.BED.hx - 70 : a.state === 'makeup' ? this.VANITY + 18 : a.state === 'sofa' ? this.SOFA.hx - 70 : a.x;
+        this.cam = lerp(this.cam, clamp(f - viewW / 2, 0, this.maxCam), Math.min(1, dt * 4));
+      }
+      this.ox = -this.cam * this.s;
+    }
+    this.oy = (vh - this.H * this.s) * (vw < vh ? 0.42 : 0.5);
+  },
+
+  /* ----------------------------------------------------------- dibujo */
+  draw() {
+    const x = this.ctx, cv = this.cv, t = this.t, a = this.av, c = this.cat, w = this.weather, F = this.FLOOR, S = this.S;
+    this.glows = [];
+    x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#05040c'; x.fillRect(0, 0, cv.width, cv.height);
+    x.setTransform(this.s * this.dpr, 0, 0, this.s * this.dpr, this.ox * this.dpr, this.oy * this.dpr);
+    x.save(); x.beginPath(); x.rect(0, 0, this.W, this.H); x.clip();
+
+    x.save(); x.translate(S, 0); this.drawWindow(x, w, t); x.restore();
+    x.drawImage(this.bg, 0, 0, this.W, this.H);
+    x.fillStyle = `rgba(61,240,255,${0.07 + Math.sin(t * 3) * 0.05})`; x.fillRect(4, 236, 36, 250);   // pulso de la puerta
+
+    if (a.state === 'makeup') {       // su reflejo en el espejo
+      x.save(); x.beginPath(); x.arc(this.MIRROR.x, this.MIRROR.y, 36, 0, 7); x.clip(); x.globalAlpha = 0.85;
+      if (Avatar3D.ready) { const hg = this.AH * 1.2; Avatar3D.blit(x, this.MIRROR.x, this.MIRROR.y + hg * 0.8, hg, 0, 0, this.makeupPose(t)); }
+      else Roblox.drawHead(x, this.MIRROR.x, this.MIRROR.y + 2, 74, 0);
+      x.restore();
+    }
+    const catFront = c.state === 'held' || c.state === 'wait' || (c.state === 'go') || (c.state === 'sit' && (c.y > F - 3 || c.spot === 'bed'));
+    if (!catFront) this.drawMichi(x);
+
+    if (a.state === 'sofa') this.lying(x, { hx: this.SOFA.hx, sy: this.SOFA.sy, pose: a.pose, t, cover: a.cover, phone: true, bc: '#cdbdf0', bc2: '#a892dc' });
+    else if (a.state === 'bed') {
+      const awake = w === this.SUNSET;
+      this.lying(x, { hx: this.BED.hx, sy: this.BED.sy, pose: awake ? a.pose : w === this.NIGHT ? 'sleepBack' : 'sleepFront', t, cover: a.cover, phone: awake, bc: '#b7a3bb', bc2: '#7d3a55' });
+    }
+    else if (a.state === 'makeup') this.drawMakeup(x, t);
+    else {
+      this.drawFront(x, a, t);
+      if (a.state === 'hug') {
+        const sq = Math.sin(t * 9) * 1.5, L = Roblox.look;
+        this.drawCat(x, c.x, c.y + 26, c.face, { t, grump: true, wig: Math.sin(t * 13) * 0.09 });
+        x.lineCap = 'round';
+        if (!Avatar3D.ready) [-1, 1].forEach(sd => {
+          const sx = a.x + sd * 22, sy = F - this.AH * 0.66, hx = c.x - sd * 4 + sq * sd, hy = c.y - 4;
+          x.strokeStyle = L.skin; x.lineWidth = 12; x.beginPath(); x.moveTo(sx, sy); x.quadraticCurveTo(a.x + sd * 36, F - 62, hx, hy); x.stroke();
+          x.strokeStyle = 'rgba(0,0,0,0.12)'; x.lineWidth = 1; x.stroke();
+          x.fillStyle = L.skin; x.beginPath(); x.arc(hx, hy, 7, 0, 7); x.fill();
+        });
+        this.bubble(x, a.x + a.dir * 50, F - this.AH - 16, 'Grrrr… 😾');
+      }
+    }
+    if (catFront && c.state !== 'held') this.drawMichi(x);
+
+    // Luz del cuarto según el clima
+    if (w === this.DAY) { x.globalCompositeOperation = 'screen'; x.fillStyle = 'rgba(150,195,255,0.20)'; x.fillRect(0, 0, this.W, this.H); this.shaft(x, 'rgba(235,245,255,0.10)'); x.globalCompositeOperation = 'source-over'; }
+    else if (w === this.SUNSET) { x.globalCompositeOperation = 'screen'; x.fillStyle = 'rgba(255,150,60,0.22)'; x.fillRect(0, 0, this.W, this.H); this.shaft(x, 'rgba(255,205,130,0.10)'); x.globalCompositeOperation = 'source-over'; }
+    else if (w === this.NIGHT) { x.globalCompositeOperation = 'multiply'; x.fillStyle = 'rgb(118,118,172)'; x.fillRect(0, 0, this.W, this.H); x.globalCompositeOperation = 'source-over'; }
+
+    // Resplandor de la pantalla del teléfono sobre su cara (por encima de la luz del cuarto)
+    x.globalCompositeOperation = 'lighter';
+    for (const g of this.glows) {
+      const k = 0.85 + Math.sin(t * 11 + g.x) * 0.08, gr = x.createRadialGradient(g.x, g.y, 2, g.x, g.y, g.r);
+      gr.addColorStop(0, `rgba(170,225,255,${0.16 * k})`); gr.addColorStop(1, 'rgba(170,225,255,0)'); x.fillStyle = gr; x.fillRect(g.x - g.r, g.y - g.r, g.r * 2, g.r * 2);
+    }
+    x.globalCompositeOperation = 'source-over';
+
+    // Holograma de la consola
+    x.save(); x.translate(S, 0);
+    x.fillStyle = 'rgba(40,255,140,0.13)'; x.fillRect(380, 206, 126, 70);
+    x.save(); x.shadowColor = '#39ff88'; x.shadowBlur = 12; x.strokeStyle = '#39ff88'; x.lineWidth = 2; x.strokeRect(380, 206, 126, 70); x.restore();
+    x.fillStyle = '#6dffab';
+    for (let i = 0; i < 13; i++) { const h = 6 + (this.playing ? 34 : 15) * Math.abs(Math.sin(t * (3 + i * 0.37) + i * 1.7)); x.fillRect(388 + i * 8.6, 268 - h, 5.5, h); }
+    x.font = 'bold 15px sans-serif'; x.textAlign = 'center'; x.fillText('♪', 425, 224); x.fillText('♫', 462, 222);
+    x.restore();
+
+    for (const p of this.fx) { x.globalAlpha = clamp(p.life, 0, 1); x.fillStyle = p.color; x.font = `bold ${p.size}px sans-serif`; x.textAlign = 'center'; x.fillText(p.ch, p.x, p.y); }
+    x.globalAlpha = 1;
+    x.restore();
+  },
+  shaft(x, col) { const S = this.S; x.fillStyle = col; x.beginPath(); x.moveTo(S + 400, 400); x.lineTo(S + 890, 400); x.lineTo(S + 800, 576); x.lineTo(S + 250, 576); x.fill(); },
+  drawWindow(x, w, t) {
+    x.save(); x.beginPath(); x.rect(398, 142, 494, 256); x.clip();
+    x.drawImage(this.city[w], 398, 142, 494, 256);
+    if (w === this.RAIN || w === this.NIGHT) {
+      for (let i = 0; i < 3; i++) {      // autos voladores
+        const cx = 398 + ((t * (18 + i * 9) + i * 190) % 560) - 30, cy = 196 + i * 26; x.fillStyle = '#0a1018'; x.fillRect(cx, cy, 26, 6); x.fillRect(cx + 6, cy - 4, 12, 4);
+        x.fillStyle = i % 2 ? '#ff5b8a' : '#7df9ff'; x.fillRect(cx + 24, cy + 1, 3, 3);
+      }
+    }
+    if (w === this.RAIN) {
+      x.strokeStyle = 'rgba(175,225,255,0.5)'; x.lineWidth = 1.2; x.beginPath();
+      for (let i = 0; i < 70; i++) {
+        const rx = 398 + (i * 53.7 + t * 60) % 494, ry = 142 + (i * 97.3 + t * 520 * (0.7 + (i % 5) * 0.09)) % 256;
+        x.moveTo(rx, ry); x.lineTo(rx - 3, ry + 13);
+      }
+      x.stroke();
+    } else if (w === this.NIGHT) {
+      x.fillStyle = '#fff';
+      for (let i = 0; i < 14; i++) { x.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t * 1.7 + i * 2.1)); x.fillRect(404 + (i * 71.3) % 480, 146 + (i * 37.9) % 46, 2, 2); }
+      x.globalAlpha = 1;
+    } else if (w === this.DAY) {
+      x.fillStyle = 'rgba(40,50,80,0.75)';      // pajaritos
+      for (let i = 0; i < 4; i++) { const bx = 398 + ((t * (14 + i * 4) + i * 140) % 540) - 20, by = 170 + i * 13 + Math.sin(t * 2 + i) * 4, f = Math.sin(t * 9 + i) * 3; x.fillRect(bx, by, 5, 1.5); x.fillRect(bx - 3, by - f, 3, 1.5); x.fillRect(bx + 5, by - f, 3, 1.5); }
+    }
+    x.restore();
+  },
+  // De pie / caminando: su avatar completo tal como sale en su perfil de Roblox
+  drawFront(x, a, t) {
+    const F = this.FLOOR, walk = a.state === 'walk', bob = walk ? Math.abs(Math.sin(a.wt)) * 6 : Math.sin(t * 2) * 1.2;
+    x.fillStyle = 'rgba(0,0,0,0.35)'; x.beginPath(); x.ellipse(a.x, F + 2, 30, 7, 0, 0, 7); x.fill();
+    if (Avatar3D.ready) {
+      // Su modelo 3D real, renderizado en vivo: gira hacia donde camina y mueve brazos y piernas
+      const s = walk ? Math.sin(a.wt) * 0.8 : 0, hug = a.state === 'hug', q = Math.sin(t * 9) * 0.05;
+      const pose = hug ? { armA: 1.25 + q, armB: 1.25 - q, armA2: 1.0, armB2: 1.0, headz: Math.sin(t * 3) * 0.05 }
+        : walk ? { legA: s, legB: -s, legA2: -Math.max(0, -s) * 1.1, legB2: -Math.max(0, s) * 1.1, armA: -s * 0.8, armB: s * 0.8, armA2: 0.25, armB2: 0.25 }
+          : { armA: Math.sin(t * 1.4) * 0.05, armB: -Math.sin(t * 1.4) * 0.05, headz: Math.sin(t * 0.9) * 0.04 };
+      Avatar3D.blit(x, a.x, F - (walk ? Math.abs(s) * 3 : 0), this.AH, walk ? a.dir * 1.05 : hug ? a.dir * 0.45 : Math.sin(t * 0.5) * 0.15, 0, pose);
+    }
+    else if (Roblox.full) Roblox.drawFull(x, a.x, F - bob, this.AH, a.dir, walk ? Math.sin(a.wt) * 0.07 : Math.sin(t * 1.3) * 0.012);
+    else {
+      const sw = walk ? Math.sin(a.wt) * 0.7 : 0;
+      this.rig(x, a.x, F - bob, { legL: sw, legR: -sw, armL: -sw, armR: sw, noArms: a.state === 'hug' });
+    }
+  },
+  // Muñeco de respaldo (solo si Roblox no respondió) y cuerpo de espaldas para el tocador
+  rig(x, px, py, o) {
+    const L = Roblox.look, u = this.AH / 140;
+    x.save(); x.translate(px, py); x.scale(u, u);
+    const limb = (lx, ly, w, h, ang, col, hand) => { x.save(); x.translate(lx, ly); x.rotate(ang || 0); x.fillStyle = col; x.fillRect(-w / 2, 0, w, h); if (hand) { x.fillStyle = L.skin; x.fillRect(-w / 2, h - 9, w, 9); } x.restore(); };
+    if (!o.noLegs) { limb(-9, -46, 16, 46, o.legL, L.pants); limb(9, -46, 16, 46, o.legR, L.pants); }
+    if (!o.noArms) limb(-29, -90, 13, 42, o.armL, L.skin, true);
+    x.fillStyle = L.shirt; x.fillRect(-22, -92, 44, 48);
+    if (!o.noArms) limb(29, -90, 13, 42, o.armR, L.skin, true);
+    x.restore();
+    if (o.back) {
+      Roblox.drawHeadBack(x, px, py - 110 * u, 58 * u, 0);
+      x.fillStyle = L.hair; x.beginPath();        // melena larga cayendo por la espalda
+      x.moveTo(px - 23 * u, py - 100 * u); x.quadraticCurveTo(px - 30 * u, py - 62 * u, px - 17 * u, py - 50 * u); x.lineTo(px + 17 * u, py - 50 * u); x.quadraticCurveTo(px + 30 * u, py - 62 * u, px + 23 * u, py - 100 * u); x.fill();
+    } else Roblox.drawHead(x, px, py - 110 * u, 60 * u, 0);
+  },
+  // Sentada en el banquito DE ESPALDAS, con brazos y manos maquillándose frente al espejo
+  makeupPose(t) {
+    // Con el dedo en la nariz: una mano quieta al centro de la cara y la otra abajo
+    if (this.noseT > 0) return { armAz: 0.75, armBz: -0.25, armA2z: 2.5 + Math.sin(t * 3) * 0.04, armB2z: -0.3, legA: 1.5, legB: 1.5, legA2: -1.5, legB2: -1.5, headz: -0.12 + Math.sin(t * 1.3) * 0.03 };
+    return { armAz: 1.1, armBz: -1.1, armA2z: 1.9 + Math.sin(t * 7) * 0.2, armB2z: -1.9 + Math.sin(t * 4.6) * 0.12, legA: 1.5, legB: 1.5, legA2: -1.5, legB2: -1.5, headz: Math.sin(t * 1.3) * 0.05 };
+  },
+  drawMakeup(x, t) {
+    const L = Roblox.look, u = this.AH / 140, px = this.VANITY, seat = 404, sy = seat - 44 * u, hy = seat - 66 * u;
+    if (Avatar3D.ready) {
+      // Modelo real de espaldas, sentado en el banquito, con las manos subiendo a la cara
+      const hg = this.AH, k = Math.sin(t * 7), hx = hg * 0.16, hyy = seat + hg * 0.42 - hg * 0.8;
+      x.save(); x.beginPath(); x.rect(px - 110, 0, 220, seat + 8); x.clip();
+      Avatar3D.blit(x, px, seat + hg * 0.42, hg, Math.PI, 0, this.makeupPose(t));
+      x.restore();
+      x.lineCap = 'round'; x.strokeStyle = '#e9e2ff'; x.lineWidth = 3;                       // brocha
+      x.beginPath(); x.moveTo(px - hx, hyy + k * 4); x.lineTo(px - hx + 9, hyy - 10 + k * 4); x.stroke();
+      x.fillStyle = '#ff7fc4'; x.beginPath(); x.arc(px - hx + 10, hyy - 12 + k * 4, 4, 0, 7); x.fill();
+      x.fillStyle = '#ff9ccc'; x.beginPath(); x.arc(px + hx, hyy - 4, 6, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(px + hx, hyy - 4, 3, 0, 7); x.fill();   // polvo compacto
+      return;
+    }
+    this.rig(x, px, seat + 44 * u, { back: true, noLegs: true, noArms: true });
+    x.lineCap = 'round';
+    const arm = (sd, ex, ey, hx, hy2) => {
+      x.strokeStyle = L.skin; x.lineWidth = 12; x.beginPath(); x.moveTo(px + sd * 26, sy); x.lineTo(ex, ey); x.lineTo(hx, hy2); x.stroke();
+      x.fillStyle = L.skin; x.beginPath(); x.arc(hx, hy2, 6.5, 0, 7); x.fill();
+    };
+    const rx = px + 30 + Math.cos(t * 7) * 6, ry = hy + 6 + Math.sin(t * 7) * 8;       // brocha con pinceladas
+    arm(1, px + 44, sy + 20 + Math.sin(t * 7) * 2, rx, ry);
+    x.strokeStyle = '#e9e2ff'; x.lineWidth = 3; x.beginPath(); x.moveTo(rx, ry); x.lineTo(rx - 9, ry - 9); x.stroke();
+    x.fillStyle = '#ff7fc4'; x.beginPath(); x.arc(rx - 11, ry - 11, 4, 0, 7); x.fill();
+    const lx = px - 31 + Math.sin(t * 2.3) * 2, ly = hy + 12 + Math.sin(t * 4.6) * 4;   // polvo compacto a toquecitos
+    arm(-1, px - 43, sy + 22, lx, ly);
+    x.fillStyle = '#ff9ccc'; x.beginPath(); x.arc(lx - 2, ly - 8, 6, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(lx - 2, ly - 8, 3, 0, 7); x.fill();
+  },
+
+  /* Figura acostada (sillón y cama). La cabeza queda en (hx,sy) y el cuerpo se extiende hacia la izquierda.
+     pose: 'prone' boca abajo sobre los codos · 'side' de lado · 'sleepFront' dormida hacia nosotros ·
+           'sleepBack' dormida de espaldas, mirando a la ventana.   cover: 0 = manta en los pies … 1 = hasta los hombros */
+  lying(x, o) {
+    const L = Roblox.look, t = o.t, c = o.cover, br = Math.sin(t * 1.7), slow = Math.sin(t * 0.37), sleep = o.pose === 'sleepFront' || o.pose === 'sleepBack';
+    const shoe = '#2b2530';
+    x.save(); x.translate(o.hx + (sleep ? slow * 2.5 : 0), o.sy); x.lineCap = 'round'; x.lineJoin = 'round';
+    const seg = (x0, y0, x1, y1, w, col) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); };
+    const dot = (cx, cy, r, col) => { x.fillStyle = col; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); };
+    const phone = (px, py, rot) => {
+      x.save(); x.translate(px, py); x.rotate(rot); x.fillStyle = '#15151c'; x.fillRect(-6, -12, 12, 24); x.fillStyle = '#c8efff'; x.fillRect(-4.5, -10, 9, 20);
+      x.fillStyle = '#7fd0ff'; x.fillRect(-4.5, -10 + ((t * 14) % 20), 9, 3); x.restore();
+    };
+    // Manta: una loma suave desde los pies hasta xe, con la respiración
+    const blanket = (xe, topY, bump) => {
+      x.fillStyle = o.bc; x.beginPath(); x.moveTo(-146, 3); x.quadraticCurveTo(-150, topY * 0.5, -134, topY + 4);
+      if (bump) { x.quadraticCurveTo(-118, topY - bump, -98, topY - bump); x.quadraticCurveTo(-80, topY - bump, -70, topY); }
+      x.quadraticCurveTo((xe - 134) / 2, topY - 5 - br * 1.6, xe - 8, topY + 2); x.quadraticCurveTo(xe + 6, topY + 6, xe + 6, 3); x.closePath(); x.fill();
+      x.strokeStyle = o.bc2; x.lineWidth = 3; x.beginPath(); x.moveTo(xe - 2, topY + 6); x.quadraticCurveTo(xe + 5, topY + 10, xe + 5, 1); x.stroke();
+      x.lineWidth = 1.5; x.globalAlpha = 0.5; x.beginPath(); x.moveTo(-120, topY + 12); x.quadraticCurveTo((xe - 120) / 2, topY + 4 - br, xe - 20, topY + 14); x.stroke(); x.globalAlpha = 1;
+    };
+    const xe = lerp(-76, -16, c);     // hasta dónde llega la manta
+
+    if (Avatar3D.ready) {
+      // Su modelo 3D real acostado: se renderiza de pie con la pose adecuada y se gira 90° sobre el mueble
+      const hgt = this.AH * 0.96, k = Math.sin(t * 2.3);
+      let yaw = 0, pose, half = 24, lift = 0;
+      if (o.pose === 'prone') {          // boca abajo sobre los codos, pantorrillas arriba balanceándose
+        yaw = Math.PI / 2; half = 17; lift = -0.13 + Math.sin(t * 0.8) * 0.015;
+        pose = { legA2: -1.25 - k * 0.5, legB2: -1.25 + k * 0.5, armA: 2.55, armB: 2.55, armA2: 0.55, armB2: 0.55 + Math.sin(t * 5.5) * 0.1, head: -0.25 };
+      } else if (o.pose === 'side') {    // de lado hacia nosotros, un brazo arriba con el teléfono, pies inquietos
+        pose = { armAz: 2.2, armA2z: 0.8 + Math.sin(t * 5.5) * 0.07, legA: 0.3, legA2: -0.6 + Math.sin(t * 3.1) * 0.14, legB2: -0.2 - Math.sin(t * 3.1) * 0.12, headz: Math.sin(t * 0.7) * 0.04 };
+      } else if (o.pose === 'sleepFront') {   // dormida hacia nosotros: se acurruca y mueve un brazo
+        const arm = Math.max(0, Math.sin(t * 0.9 - 1));
+        pose = { armAz: 1.5 + arm * 0.5, armA2z: 1.6, legA: 0.2, legA2: -0.5 - Math.max(0, Math.sin(t * 0.5)) * 0.35, legB2: -0.3, headz: slow * 0.07 }; lift = slow * 0.012;
+      } else {                           // dormida de espaldas, mirando a la ventana
+        yaw = Math.PI; pose = { headz: slow * 0.06, legA2: -0.3 - Math.max(0, Math.sin(t * 0.6)) * 0.2, armBz: -0.2 - Math.max(0, Math.sin(t * 0.45)) * 0.25 }; lift = slow * 0.012;
+      }
+      x.save(); x.translate(-hgt * 0.9 + 24, -half); x.rotate(Math.PI / 2 + lift); x.scale(1 + br * 0.006, 1 + br * 0.014);
+      Avatar3D.blit(x, 0, 0, hgt, yaw, 0, pose); x.restore();
+      if (o.pose === 'prone') { if (c > 0.55) blanket(xe, -half * 2 - 12, 24 + Math.abs(k) * 8); else blanket(Math.min(xe, -52), -half * 2 - 2, 0); }
+      else blanket(sleep ? Math.max(xe, -22) : xe, -half * 2 - 4 - (sleep ? br * 1.2 : 0), 0);
+      if (o.phone) {
+        const px = o.pose === 'prone' ? hgt * 0.2 + 26 : 48, py = o.pose === 'prone' ? -half - 6 : -half - 22;
+        phone(px, py, o.pose === 'prone' ? 0.3 : -0.25); dot(px - 3, py + 4 + Math.sin(t * 5.5) * 5, 3.4, L.skin);
+        this.glows.push({ x: o.hx + 20, y: o.sy - half - 8, r: 38 });
+      }
+      x.restore(); return;
+    }
+
+    if (o.pose === 'prone') {
+      const high = c > 0.55, k1 = Math.sin(t * 2.3) * 0.55, k2 = Math.sin(t * 2.3 + 2.3) * 0.55;
+      const calves = () => [[k2, -98, 0.82], [k1, -102, 1]].forEach(([k, kx, sh]) => {
+        const fx = kx + Math.sin(k) * 36, fy = -10 - Math.cos(k) * 36;
+        seg(kx, -10, fx, fy, 14, L.pants); x.globalAlpha = 1; dot(fx, fy - 2, 8.5, shoe);
+      });
+      seg(-62, -10, -100, -9, 16, L.pants);                    // muslos apoyados
+      if (!high) { blanket(Math.min(xe, -52), -22, 0); calves(); } else calves();
+      seg(-60, -13, -14, -27, 28, L.shirt);                    // torso levantado sobre los codos
+      if (high) blanket(xe, -34, 30 + Math.abs(Math.sin(t * 2.3)) * 9);
+      seg(-14, -24, 4, -5, 11, L.skin); seg(4, -5, 26, -15, 10, L.skin); dot(28, -16, 6.5, L.skin);   // brazo y mano
+      if (o.phone) { phone(33, -27, 0.32); dot(30, -22 + Math.sin(t * 5.5) * 6, 3.4, L.skin); }       // pulgar deslizando
+      Roblox.drawHead(x, -4, -58, 60, 0.1 + Math.sin(t * 0.8) * 0.04);
+      if (o.phone) this.glows.push({ x: o.hx + 12, y: o.sy - 46, r: 46 });
+    } else if (o.pose === 'side') {
+      const wig = Math.sin(t * 3.1) * 4;
+      seg(-62, -15, -98, -11, 16, L.pants); seg(-98, -11, -128, -13 + wig * 0.4, 14, L.pants); dot(-134, -14 + wig, 8.5, shoe);
+      seg(-66, -9, -100, -6, 14, L.pants); dot(-128, -8 - wig * 0.6, 8, shoe);
+      seg(-58, -15, -14, -16, 30, L.shirt);
+      blanket(xe, -33, 0);
+      seg(-8, -8, 12, -4, 10, L.skin);                                                                // brazo bajo la cabeza
+      Roblox.drawHead(x, 10, -32, 60, 1.0 + Math.sin(t * 0.7) * 0.03);
+      seg(-16, -25, 8, -44, 10, L.skin); seg(8, -44, 32, -50, 9.5, L.skin); dot(34, -51, 6.5, L.skin); // brazo que sostiene el teléfono
+      if (o.phone) { phone(40, -60, -0.25); dot(37, -56 + Math.sin(t * 5.5) * 6, 3.4, L.skin); this.glows.push({ x: o.hx + 22, y: o.sy - 44, r: 46 }); }
+    } else if (o.pose === 'sleepFront') {
+      // Dormida hacia nosotros: respira, se acurruca, mueve un brazo de vez en cuando
+      const curl = Math.max(0, Math.sin(t * 0.5)) * 5, armK = Math.max(0, Math.sin(t * 0.9 - 1)) * 7;
+      seg(-58, -15, -14, -16, 30, L.shirt);
+      seg(-8, -8, 12, -4, 10, L.skin);
+      Roblox.drawHead(x, 10 - curl * 0.4, -31 + br * 0.6, 60, 1.05 + slow * 0.05);
+      blanket(Math.max(xe, -22) + curl, -35 - br * 1.2, 0);
+      seg(-14, -24, 2 + armK * 0.5, -12 - armK, 10, L.skin); dot(4 + armK * 0.5, -11 - armK, 6.5, L.skin);   // mano junto a la mejilla
+    } else {
+      // Dormida de espaldas a nosotros, mirando hacia la ventana
+      const sh = Math.max(0, Math.sin(t * 0.6)) * 3;
+      seg(-58, -15, -14, -16, 30, L.shirt);
+      Roblox.drawHeadBack(x, 10, -31 + br * 0.6, 56, 1.0 + slow * 0.05);
+      blanket(Math.max(xe, -20), -36 - br * 1.3 - sh, 0);
+    }
+    x.restore();
+  },
+  bubble(x, bx, by, txt) {
+    x.font = 'bold 15px sans-serif'; x.textAlign = 'center';
+    const w = x.measureText(txt).width + 20;
+    x.fillStyle = '#fff'; x.beginPath();
+    if (x.roundRect) x.roundRect(bx - w / 2, by - 15, w, 27, 10); else x.rect(bx - w / 2, by - 15, w, 27);
+    x.fill(); x.beginPath(); x.moveTo(bx - 6, by + 11); x.lineTo(bx + 6, by + 11); x.lineTo(bx - 2, by + 21); x.fill();
+    x.fillStyle = '#3a1d5c'; x.fillText(txt, bx, by + 4);
+  },
+  drawMichi(x) {
+    const c = this.cat, t = this.t;
+    if (c.state === 'out') return;
+    if (c.state === 'go') this.drawCat(x, c.x, c.y, c.face, { t, move: c.kind === 'jump' ? 'jump' : c.gait, ph: c.ph });
+    else this.drawCat(x, c.x, c.y, c.face, { t, loaf: c.pose === 'loaf' && c.state === 'sit', wag: c.wag > 0 });
+  },
+  // La Michi: blanca con manchas atigradas y naranjas, ojos verdes y nariz rosa
+  drawCat(x, cx, cy, face, o) {
+    const WH = '#f6f2ea', TAB = '#7b6a58', DK = '#3b3028', OR = '#d98b45', PK = '#f2a0a8', EY = '#a8d86a', t = o.t || 0;
+    const el = (ex, ey, rx, ry, col) => { x.fillStyle = col; x.beginPath(); x.ellipse(ex, ey, rx, ry, 0, 0, 7); x.fill(); };
+    const tri = (a, b, c2, col) => { x.fillStyle = col; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.lineTo(c2[0], c2[1]); x.fill(); };
+    x.save(); x.translate(cx, cy); x.scale(face, 1); if (o.wig) x.rotate(o.wig); x.lineCap = 'round';
+    if (o.move) {
+      // Caminando / corriendo / saltando: patas con paso alterno y cola que acompaña
+      const run = o.move === 'run', jump = o.move === 'jump', ph = o.ph || 0, amp = jump ? 10 : run ? 8 : 5, bob = jump ? 0 : Math.abs(Math.sin(ph)) * (run ? 2.5 : 1.2);
+      const tw = Math.sin(t * (run ? 14 : 5)) * (run ? 3 : 6);
+      x.translate(0, -bob);
+      x.strokeStyle = TAB; x.lineWidth = 6; x.beginPath(); x.moveTo(-20, -17);
+      if (run || jump) x.quadraticCurveTo(-36, -20 + tw, -44, -26 + tw); else x.quadraticCurveTo(-34, -26, -30 + tw, -44);
+      x.stroke(); x.strokeStyle = OR; x.beginPath();
+      if (run || jump) { x.moveTo(-41, -24 + tw); x.lineTo(-44, -26 + tw); } else { x.moveTo(-30.5 + tw * 0.8, -39); x.lineTo(-30 + tw, -44); }
+      x.stroke();
+      x.strokeStyle = WH; x.lineWidth = 5;
+      [[-14, 0], [-8, Math.PI], [10, Math.PI], [16, 0]].forEach(([lx, off]) => {
+        const s = jump ? (lx < 0 ? -1 : 1) : Math.sin(ph + off), lift = jump ? 3 : Math.max(0, Math.cos(ph + off)) * 4;
+        x.beginPath(); x.moveTo(lx, -9); x.lineTo(lx + s * amp, -lift + bob); x.stroke();
+      });
+      el(0, -15, 23, 11, WH);
+      x.save(); x.beginPath(); x.ellipse(0, -15, 23, 11, 0, 0, 7); x.clip(); el(-8, -22, 14, 9, TAB); el(8, -24, 8, 6, OR); x.strokeStyle = DK; x.lineWidth = 1.4; [-16, -10, -4].forEach(sx => { x.beginPath(); x.moveTo(sx, -26); x.lineTo(sx + 2, -19); x.stroke(); }); x.restore();
+      el(22, -24, 11, 10, WH);
+      x.save(); x.beginPath(); x.ellipse(22, -24, 11, 10, 0, 0, 7); x.clip(); x.fillStyle = TAB; x.fillRect(8, -36, 30, 9); el(28, -31, 6, 5, OR); x.restore();
+      tri([14, -31], [16, -41], [21, -33], TAB); tri([24, -33], [30, -41], [31, -30], OR);
+      el(26, -24, 2.2, 2.6, EY); el(26.5, -24, 0.9, 2.2, '#111'); tri([31.5, -21], [33.5, -21], [32.5, -19.5], PK);
+      x.restore(); return;
+    }
+    if (o.loaf) {
+      // Echada (en la cama): hecha bolita, ojos cerrados, respirando
+      const b = Math.sin(t * 1.9) * 0.8;
+      x.strokeStyle = TAB; x.lineWidth = 7; x.beginPath(); x.moveTo(-18, -6); x.quadraticCurveTo(-30, 0, -10, 1); x.stroke();
+      el(0, -11, 24, 12 + b, WH);
+      x.save(); x.beginPath(); x.ellipse(0, -11, 24, 12 + b, 0, 0, 7); x.clip(); el(-10, -18, 15, 10, TAB); el(8, -20, 9, 6, OR); x.restore();
+      el(20, -14, 11, 10, WH);
+      x.save(); x.beginPath(); x.ellipse(20, -14, 11, 10, 0, 0, 7); x.clip(); x.fillStyle = TAB; x.fillRect(6, -26, 30, 9); el(26, -21, 6, 5, OR); x.restore();
+      tri([12, -21], [14, -31], [19, -23], TAB); tri([22, -23], [28, -31], [29, -20], OR);
+      x.strokeStyle = DK; x.lineWidth = 1.4; x.beginPath(); x.moveTo(15, -14); x.quadraticCurveTo(17.5, -12.5, 20, -14); x.moveTo(23, -14); x.quadraticCurveTo(25.5, -12.5, 28, -14); x.stroke();
+      tri([20.5, -10.5], [23.5, -10.5], [22, -8.6], PK);
+      x.restore(); return;
+    }
+    const sway = Math.sin(t * (o.wag ? 9 : 2.2)) * (o.wag ? 6 : 3);
+    x.strokeStyle = TAB; x.lineWidth = 7; x.beginPath(); x.moveTo(-10, -6); x.quadraticCurveTo(-34, -2 + sway, -30, -22 + sway); x.stroke();
+    x.strokeStyle = DK; x.lineWidth = 7; x.beginPath(); x.moveTo(-26, -8 + sway * 0.6); x.lineTo(-27, -9 + sway * 0.6); x.stroke();
+    x.strokeStyle = OR; x.beginPath(); x.moveTo(-30.5, -17 + sway); x.lineTo(-30, -22 + sway); x.stroke();
+    el(0, -20, 16, 21, WH);
+    x.save(); x.beginPath(); x.ellipse(0, -20, 16, 21, 0, 0, 7); x.clip(); el(-12, -28, 12, 17, TAB); el(-11, -10, 8, 8, OR); x.strokeStyle = DK; x.lineWidth = 1.6; [-34, -28, -22].forEach(sy => { x.beginPath(); x.moveTo(-16, sy); x.lineTo(-7, sy + 2); x.stroke(); }); x.restore();
+    x.fillStyle = WH; x.fillRect(1, -15, 6, 15); x.fillRect(9, -15, 6, 15); el(4, -1, 4, 2.5, WH); el(12, -1, 4, 2.5, WH);
+    const g = o.grump;
+    if (g) { tri([-7, -53], [-12, -60], [1, -58], TAB); tri([12, -58], [24, -60], [19, -52], OR); }
+    else { tri([-6, -55], [-4, -69], [4, -60], TAB); tri([9, -60], [17, -69], [19, -54], OR); tri([-4, -58], [-3, -65], [1, -60], PK); tri([11, -60], [16, -65], [17, -57], PK); }
+    el(6, -47, 14.5, 13.5, WH);
+    x.save(); x.beginPath(); x.ellipse(6, -47, 14.5, 13.5, 0, 0, 7); x.clip();
+    x.fillStyle = TAB; x.fillRect(-10, -62, 34, 12); el(-5, -49, 6, 7, TAB); el(16, -53, 8, 7, OR);
+    tri([6, -60], [1, -47], [11, -47], WH);
+    x.strokeStyle = DK; x.lineWidth = 1.4; [[-2, -59, -1, -54], [2, -60, 2.5, -56], [10, -60, 9.5, -56]].forEach(l => { x.beginPath(); x.moveTo(l[0], l[1]); x.lineTo(l[2], l[3]); x.stroke(); });
+    x.restore();
+    const blink = !g && (t % 3.7) < 0.12;
+    if (blink) { x.strokeStyle = DK; x.lineWidth = 1.5; [1, 11].forEach(ex => { x.beginPath(); x.moveTo(ex - 3, -48); x.lineTo(ex + 3, -48); x.stroke(); }); }
+    else {
+      [1, 11].forEach(ex => { el(ex, -48, 3.3, g ? 2.3 : 3.6, EY); el(ex, -48, 1.1, g ? 2 : 3, '#111'); });
+      if (g) { x.strokeStyle = DK; x.lineWidth = 2; x.beginPath(); x.moveTo(-3.5, -52.5); x.lineTo(4, -50); x.moveTo(15.5, -52.5); x.lineTo(8, -50); x.stroke(); }
+    }
+    tri([4.3, -43.8], [7.7, -43.8], [6, -41.6], PK);
+    x.strokeStyle = DK; x.lineWidth = 1; x.beginPath();
+    if (g) { x.moveTo(3, -38.4); x.quadraticCurveTo(6, -40.6, 9, -38.4); } else { x.moveTo(3, -40); x.quadraticCurveTo(4.5, -38.4, 6, -40.6); x.quadraticCurveTo(7.5, -38.4, 9, -40); }
+    x.stroke();
+    x.strokeStyle = 'rgba(255,255,255,0.85)'; x.lineWidth = 0.8; x.beginPath();
+    [[0, -42, -10, -44], [0, -41, -10, -39.5], [12, -42, 22, -44], [12, -41, 22, -39.5]].forEach(l => { x.moveTo(l[0], l[1]); x.lineTo(l[2], l[3]); });
+    x.stroke();
+    x.restore();
+  },
+
+  /* ------------------------------------- fondo estático (se pinta una vez) */
+  buildBg() {
+    const W = this.W, c = this.bg = document.createElement('canvas'); c.width = W * 2; c.height = this.H * 2;
+    const x = c.getContext('2d'); x.scale(2, 2);
+    const R = (col, a, b, w, h) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
+    const neon = (col, blur, fn) => { x.save(); x.shadowColor = col; x.shadowBlur = blur; x.strokeStyle = col; x.fillStyle = col; x.lineCap = 'round'; fn(); x.restore(); };
+    const line = (x0, y0, x1, y1, w) => { x.lineWidth = w; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); };
+    const circ = (cx, cy, r, col) => { x.fillStyle = col; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); };
+    const poly = (pts, col) => { x.fillStyle = col; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); x.fill(); };
+    const rr = (col, a, b, w, h, r) => { x.fillStyle = col; x.beginPath(); if (x.roundRect) x.roundRect(a, b, w, h, r); else x.rect(a, b, w, h); x.fill(); };
+    const K = W / 1024;
+
+    // Pared, techo y suelo
+    let g = x.createLinearGradient(0, 0, 0, 440); g.addColorStop(0, '#0b0920'); g.addColorStop(0.28, '#16113a'); g.addColorStop(1, '#1e1648');
+    x.fillStyle = g; x.fillRect(0, 0, W, 440);
+    x.strokeStyle = 'rgba(130,120,220,0.10)'; x.lineWidth = 1;
+    for (let i = 0; i <= 9; i++) { x.beginPath(); x.moveTo(i * W / 9, 0); x.lineTo(W / 2 + (i * W / 9 - W / 2) * 0.86, 112); x.stroke(); }
+    R('rgba(8,7,26,0.55)', 0, 0, W, 112);
+    g = x.createLinearGradient(0, 440, 0, 576); g.addColorStop(0, '#1c1844'); g.addColorStop(1, '#0d0b24'); x.fillStyle = g; x.fillRect(0, 440, W, 136);
+    x.strokeStyle = 'rgba(150,130,255,0.13)';
+    [470, 504].forEach(yy => line(0, yy, W, yy, 1));
+    for (let i = -3; i <= 15; i++) { const x0 = i * 96 + 32; line(x0, 440, x0 + (x0 - W / 2) * 0.55, 576, 1); }
+    R('#0b0a1e', 0, 435, W, 6);
+
+    // Neones del techo (estirados al ancho del cuarto)
+    x.save(); x.scale(K, 1);
+    neon('#c04cff', 14, () => { line(218, 2, 322, 96, 5); line(770, 2, 690, 96, 5); line(0, 52, 108, 104, 5); });
+    neon('#28e0e0', 12, () => { line(126, 104, 314, 104, 4); line(362, 104, 656, 104, 4); line(698, 104, 930, 104, 4); line(942, 104, 1024, 62, 4); });
+    x.restore();
+
+    // Puerta lateral (salida al lobby)
+    poly([[4, 232], [40, 246], [40, 470], [4, 490]], '#0d2a3a');
+    neon('#3df0ff', 14, () => { x.lineWidth = 3; x.beginPath(); x.moveTo(4, 232); x.lineTo(40, 246); x.lineTo(40, 470); x.lineTo(4, 490); x.stroke(); });
+    circ(33, 366, 3, '#eaffff');
+    neon('#3df0ff', 8, () => { x.font = 'bold 12px sans-serif'; x.fillText('SALIR', 5, 222); });
+
+    // Repisas, plantas, cables y póster sobre el sillón
+    x.strokeStyle = '#090818'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, 96); x.bezierCurveTo(70, 140, 40, 210, 130, 232); x.moveTo(190, 112); x.bezierCurveTo(230, 180, 180, 240, 250, 280); x.stroke();
+    [[70, 200, 78], [176, 246, 70], [74, 296, 64]].forEach(([sx, sy, w], i) => {
+      R('#2c2760', sx, sy, w, 5);
+      rr('#4a3f7a', sx + 6, sy - 13, 14, 13, 2); circ(sx + 13, sy - 19, 9, '#2f9e62'); circ(sx + 7, sy - 15, 6, '#37b872'); circ(sx + 19, sy - 14, 6, '#268a54');
+      R(i % 2 ? '#59e8ff' : '#ff6fb5', sx + 34, sy - 10, 8, 10); R('#6a62a0', sx + 46, sy - 15, 10, 15);
+    });
+    R('#231a52', 262, 216, 36, 82); neon('#b04cff', 6, () => { x.lineWidth = 2; x.beginPath(); x.moveTo(271, 288); x.quadraticCurveTo(278, 246, 290, 228); x.stroke(); }); circ(281, 240, 6, '#7a3cff');
+    x.strokeStyle = '#111024'; line(326, 470, 322, 336, 4); line(322, 336, 304, 322, 4); neon('#c04cff', 22, () => { x.beginPath(); x.arc(300, 322, 8, 0, 7); x.fill(); });
+
+    // Sillón largo (couch): cabe acostada a lo largo
+    R('#15122c', 70, 452, 8, 14); R('#15122c', 290, 452, 8, 14);
+    rr('#2c2749', 62, 368, 244, 66, 12);
+    for (let i = 0; i < 3; i++) rr('#353060', 72 + i * 76, 378, 70, 44, 7);
+    rr('#3a3463', 74, 418, 220, 36, 7); x.strokeStyle = '#2a2550'; line(148, 422, 148, 450, 2); line(222, 422, 222, 450, 2);
+    rr('#262140', 54, 394, 28, 64, 9); rr('#262140', 286, 394, 28, 64, 9);
+    rr('#d9d0e2', 248, 398, 36, 22, 8); rr('#ff8fc7', 86, 400, 24, 18, 6);
+
+    // ---- Todo lo demás conserva sus medidas originales, desplazado a la derecha ----
+    x.save(); x.translate(this.S, 0);
+    // Ventanal: marco y huecos transparentes (la ciudad se dibuja detrás en vivo)
+    R('#07071a', 388, 132, 514, 278); this.PANES.forEach(p => x.clearRect(p[0], p[1], p[2], p[3]));
+    R('#2a2456', 382, 398, 526, 10); R('#443c80', 382, 398, 526, 2);
+    neon('#c04cff', 10, () => line(182, 131, 306, 131, 4));
+
+    // Ventanita con persiana detrás del tocador
+    R('#0a0920', 188, 163, 140, 180);
+    g = x.createLinearGradient(0, 169, 0, 337); g.addColorStop(0, '#16324e'); g.addColorStop(1, '#0f2238'); x.fillStyle = g; x.fillRect(194, 169, 128, 168);
+    R('#0b1a2a', 204, 250, 22, 87); R('#0b1a2a', 292, 232, 24, 105); neon('#ff5b8a', 6, () => x.fillRect(208, 262, 6, 20)); neon('#59e8ff', 6, () => x.fillRect(298, 246, 10, 14));
+    for (let yy = 169; yy < 230; yy += 7) R('#2b2a4e', 194, yy, 128, 5);
+
+    // Espejo iluminado
+    R('#2c2760', 250, 338, 10, 26);
+    g = x.createRadialGradient(245, 288, 4, 255, 300, 40); g.addColorStop(0, '#3a5d94'); g.addColorStop(1, '#101a38'); x.fillStyle = g; x.beginPath(); x.arc(255, 300, 39, 0, 7); x.fill();
+    x.strokeStyle = 'rgba(255,255,255,0.22)'; line(236, 290, 252, 274, 3); line(246, 300, 266, 280, 2);
+    neon('#e8fbff', 16, () => { x.lineWidth = 7; x.beginPath(); x.arc(255, 300, 41, 0, 7); x.stroke(); });
+    neon('#59e8ff', 10, () => { x.lineWidth = 2; x.beginPath(); x.arc(255, 300, 47, 0, 7); x.stroke(); });
+
+    // Tocador con brochas y maquillaje
+    R('#3d3770', 163, 362, 170, 9); R('#4b4488', 163, 362, 170, 2); R('#2a2553', 168, 371, 58, 68); R('#211d45', 226, 371, 94, 18); R('#2a2553', 320, 371, 9, 68);
+    [384, 404, 424].forEach(yy => { R('#1c193c', 172, yy, 50, 2); neon('#59e8ff', 5, () => x.fillRect(193, yy - 8, 8, 2)); });
+    rr('#5a5490', 196, 344, 15, 18, 2);
+    [['#ff8fc7', 199, 326], ['#ffffff', 203, 322], ['#ffd54a', 207, 328]].forEach(([col, bx, by]) => { x.strokeStyle = '#d8d0ff'; line(bx, 346, bx, by + 6, 1.6); circ(bx, by + 4, 2.6, col); });
+    rr('#ff6fb5', 286, 346, 7, 16, 2); rr('#8fe9ff', 318, 341, 8, 21, 2); R('#ff3b6b', 271, 351, 4, 11); R('#d8d0ff', 271, 357, 4, 5);
+    circ(238, 357, 5.5, '#ff9ccc'); circ(238, 357, 2.6, '#fff'); R('#b04cff', 250, 357, 14, 5);
+    neon('#3df0ff', 8, () => { x.lineWidth = 2; x.strokeRect(333, 278, 17, 40); x.beginPath(); x.arc(341.5, 292, 4, 0, 7); x.stroke(); });
+    rr('#aeb6e8', 200, 404, 62, 46, 6); rr('#dfe5ff', 200, 404, 62, 11, 6); neon('#59e8ff', 10, () => line(206, 440, 256, 440, 3));   // banquito
+    neon('#c04cff', 16, () => line(342, 150, 342, 430, 5));                                                                          // pilar de neón
+
+    // Bocinas y consola verde de música
+    [350, 492].forEach(sx => {
+      R('#11111f', sx, 348, 44, 98); x.strokeStyle = '#2c2c48'; x.lineWidth = 2; x.strokeRect(sx, 348, 44, 98);
+      [[sx + 22, 372, 10], [sx + 22, 416, 15]].forEach(([cx, cy, r]) => { circ(cx, cy, r, '#1c1c30'); x.strokeStyle = '#3a3a5a'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke(); circ(cx, cy, r * 0.35, '#0a0a14'); });
+    });
+    x.fillStyle = '#0b2416'; x.beginPath(); x.moveTo(396, 446); x.lineTo(396, 335); x.arc(443, 335, 47, Math.PI, 0); x.lineTo(490, 446); x.closePath(); x.fill();
+    neon('#39ff88', 18, () => { x.lineWidth = 6; x.beginPath(); x.moveTo(396, 446); x.lineTo(396, 335); x.arc(443, 335, 47, Math.PI, 0); x.lineTo(490, 446); x.stroke(); });
+    neon('#39ff88', 8, () => { x.lineWidth = 3; x.beginPath(); x.moveTo(410, 440); x.lineTo(410, 338); x.arc(443, 338, 33, Math.PI, 0); x.lineTo(476, 440); x.stroke(); });
+    R('#123a22', 416, 326, 54, 24); neon('#6dffab', 5, () => { for (let i = 0; i < 6; i++) x.fillRect(420 + i * 8, 331, 5, 14); });
+    neon('#39ff88', 6, () => { for (let i = 0; i < 6; i++) line(420 + i * 9.2, 368, 420 + i * 9.2, 430, 2.5); x.lineWidth = 2.5; x.beginPath(); x.ellipse(443, 399, 16, 24, 0, 0, 7); x.stroke(); });
+    R('#0b2416', 390, 440, 106, 8);
+    [356, 498].forEach(nx => neon('#39ff88', 10, () => { x.lineWidth = 2; x.strokeRect(nx, 310, 30, 30); x.font = 'bold 20px sans-serif'; x.textAlign = 'center'; x.fillText('♪', nx + 15, 333); }));
+
+    // Cama pegada a la pared derecha
+    R('#120f2c', 960, 112, 64, 330); R('#1a163a', 968, 128, 40, 30); [136, 144, 152].forEach(yy => R('#0d0b24', 972, yy, 32, 2));
+    rr('#4b3b5e', 968, 328, 60, 122, 6);
+    R('#2d2742', 708, 438, 316, 32); rr('#d9d0e2', 704, 404, 322, 36, 8);
+    rr('#2d2a48', 928, 350, 90, 52, 10); rr('#3a3658', 952, 380, 76, 34, 9);
+    poly([[700, 400], [770, 382], [926, 378], [938, 440], [902, 470], [720, 476], [696, 452]], '#b7a3bb');
+    x.strokeStyle = '#9a86a0'; x.lineWidth = 2; x.beginPath(); x.moveTo(716, 420); x.quadraticCurveTo(800, 400, 880, 430); x.moveTo(760, 460); x.quadraticCurveTo(840, 440, 920, 452); x.stroke();
+    poly([[736, 393], [802, 384], [838, 472], [770, 476]], '#7d3a55'); poly([[852, 384], [906, 380], [916, 442], [872, 452]], '#6f6a80');
+    R('#5a4630', 978, 452, 46, 46); R('#6d5740', 978, 452, 46, 5); R('#59e8ff', 986, 446, 6, 8); R('#ff6fb5', 1000, 444, 8, 10);
+    x.fillStyle = '#b7a3bb'; x.beginPath(); x.ellipse(896, 500, 30, 8, 0, 0, 7); x.fill();
+    x.restore();
+
+    // Borde frontal con tira de neón
+    R('#090818', 0, 532, W, 44);
+    x.save(); x.scale(K, 1); neon('#c04cff', 12, () => [[0, 226], [252, 772], [796, 1024]].forEach(([a, b]) => line(a + 4, 541, b - 4, 541, 4))); x.restore();
+  },
+  // Ciudad tras el ventanal, pre-dibujada para cada clima: 0 lluvia, 1 amanecer/día, 2 atardecer, 3 noche estrellada
+  buildCity(w) {
+    const c = document.createElement('canvas'); c.width = 988; c.height = 512;
+    const x = c.getContext('2d'); x.scale(2, 2);
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const P = [
+      { sky: ['#15232c', '#22363f', '#2d4850'], far: '#1e3542', mid: '#142732', near: '#0b1820', win: ['#7df9ff', '#bff', '#ffd9a0'], lit: 0.34, sign: 1 },
+      { sky: ['#6fb6ee', '#bfe0f5', '#ffe2c2'], far: '#9fb8d4', mid: '#7590b4', near: '#4f668c', win: ['#eaf6ff', '#fff6d8'], lit: 0.1, sign: 0.2 },
+      { sky: ['#5a3a8e', '#ff7a6b', '#ffd27a'], far: '#b85a7c', mid: '#7c3b6c', near: '#3c2148', win: ['#ffe9a8', '#fff3c9'], lit: 0.14, sign: 0.35 },
+      { sky: ['#02020a', '#070818', '#0c0e2a'], far: '#0c1026', mid: '#080a18', near: '#04050d', win: ['#ffe9a8', '#7df9ff'], lit: 0.2, sign: 0.8 }
+    ][w];
+    const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, P.sky[0]); g.addColorStop(0.6, P.sky[1]); g.addColorStop(1, P.sky[2]); x.fillStyle = g; x.fillRect(0, 0, 494, 256);
+    const sun = (sx, sy, r, c0, c1) => { const sg = x.createRadialGradient(sx, sy, 6, sx, sy, r); sg.addColorStop(0, c0); sg.addColorStop(0.25, c1); sg.addColorStop(1, 'rgba(255,220,160,0)'); x.fillStyle = sg; x.fillRect(0, 0, 494, 256); };
+    const clouds = (col, list) => { x.fillStyle = col; list.forEach(([cx, cy, cw]) => { x.beginPath(); x.ellipse(cx, cy, cw / 2, 7, 0, 0, 7); x.fill(); x.beginPath(); x.ellipse(cx + cw * 0.15, cy - 5, cw / 3.4, 6, 0, 0, 7); x.fill(); }); };
+    if (w === 1) { sun(120, 70, 120, 'rgba(255,255,235,1)', 'rgba(255,240,190,0.7)'); clouds('rgba(255,255,255,0.75)', [[70, 120, 70], [250, 50, 110], [410, 90, 80]]); }
+    if (w === 2) { sun(330, 150, 110, 'rgba(255,245,200,1)', 'rgba(255,220,140,0.75)'); clouds('rgba(255,255,255,0.25)', [[60, 50, 80], [210, 34, 110], [400, 70, 70]]); }
+    if (w === 3) {
+      for (let i = 0; i < 150; i++) { x.fillStyle = `rgba(255,255,255,${0.3 + rnd() * 0.7})`; const s = rnd() < 0.12 ? 2 : 1; x.fillRect(rnd() * 494, rnd() * 190, s, s); }
+      x.fillStyle = '#f4f1dc'; x.beginPath(); x.arc(410, 46, 17, 0, 7); x.fill(); x.fillStyle = P.sky[0]; x.beginPath(); x.arc(403, 41, 15, 0, 7); x.fill();
+    }
+    seed = 7;
+    const layer = (n, wMin, wMax, hMin, hMax, col, detail) => {
+      let bx = -10;
+      for (let i = 0; i < n; i++) {
+        const bw = wMin + rnd() * (wMax - wMin), bh = hMin + rnd() * (hMax - hMin), by = 256 - bh;
+        x.fillStyle = col; x.fillRect(bx, by, bw, bh);
+        if (rnd() < 0.4) x.fillRect(bx + bw * 0.4, by - 14 - rnd() * 16, 3, 30);
+        for (let wy = by + 6; wy < 250; wy += detail + 3) for (let wx = bx + 4; wx < bx + bw - 4; wx += detail + 3) {
+          if (rnd() < P.lit) { x.fillStyle = P.win[Math.floor(rnd() * P.win.length)]; x.globalAlpha = 0.35 + rnd() * 0.5; x.fillRect(wx, wy, detail, detail); x.globalAlpha = 1; }
+        }
+        if (rnd() < 0.5 * P.sign) {
+          const sc = ['#ff5b8a', '#59e8ff', '#c04cff', '#ffd54a'][Math.floor(rnd() * 4)], sw = 8 + rnd() * 10, sh = 14 + rnd() * 22, sx = bx + rnd() * Math.max(1, bw - sw), sy = by + 14 + rnd() * Math.max(1, bh * 0.5);
+          x.save(); x.shadowColor = sc; x.shadowBlur = 8; x.globalAlpha = 0.5 + 0.5 * P.sign; x.strokeStyle = sc; x.lineWidth = 1.5; x.strokeRect(sx, sy, sw, sh);
+          x.fillStyle = sc; for (let k = 0; k < 3; k++) x.fillRect(sx + 3, sy + 4 + k * (sh / 3.6), sw - 6, 2); x.restore();
+        }
+        bx += bw + rnd() * 6;
+      }
+    };
+    layer(18, 20, 38, 90, 200, P.far, 2); layer(12, 30, 54, 70, 160, P.mid, 3); layer(8, 46, 84, 36, 100, P.near, 3);
+    // Avenida con luces de autos, como en la referencia
+    x.fillStyle = w === 1 ? '#3d4f70' : w === 2 ? '#2a1838' : '#060a10'; x.beginPath(); x.moveTo(205, 256); x.lineTo(238, 176); x.lineTo(262, 176); x.lineTo(330, 256); x.fill();
+    for (let i = 0; i < 46; i++) { const u = rnd(), yy = 180 + u * 74, half = 6 + u * 46, xx = 250 + (rnd() - 0.5) * 2 * half + u * 14; x.fillStyle = rnd() < 0.5 ? '#ff4d5e' : '#fff3c9'; x.globalAlpha = w === 1 ? 0.45 : 0.7; x.fillRect(xx, yy, 2 + u * 2, 1.5 + u); }
+    x.globalAlpha = 1;
+    if (w === 0) { x.fillStyle = 'rgba(160,200,215,0.10)'; x.fillRect(0, 0, 494, 256); }
+    return c;
+  }
+};
+G.modes.room = Room;
+
+
+/* ===== arranque solo de la Casa Cyber ===== */
+(function () {
+  if (!window.THREE) return;
+  // Esta página es solo la casa: no manda correos y la puerta no lleva a ningún lado
+  Correo.casa = function () { return Promise.resolve(false); };
+  const irOriginal = G.go.bind(G);
+  G.go = function (name, opts) {
+    if (name === 'room') return irOriginal(name, opts);
+    UI.toast('🏠 Esta es solo la Casa Cyber', 2000);
+  };
+  Save.load();
+  G.init(); Input.init();
+  G.newScene(0x05040c); G.frame();
+  Roblox.init();
+  Avatar3D.load();
+  $('#btn-start').addEventListener('click', function () {
+    Sfx.init(); Sfx.unlock(); UI.hide('ov-start'); G.go('room');
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (!Sfx.ctx) return; if (document.hidden) Sfx.ctx.suspend(); else Sfx.ctx.resume();
+  });
+})();
+</script>
+</body>
+</html>

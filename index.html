@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1b1035">
+<title>🎁 Tu Aventura de Diciembre</title>
+<link rel="stylesheet" href="css/style.css?v=18">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="touch-layer"></div>
+<div id="joy"><div id="joy-knob"></div></div>
+
+<div id="hud">
+  <div id="hud-top"></div>
+  <div id="hud-hint"></div>
+  <div id="gt-chip"></div>
+</div>
+<img id="avatar-chip" alt="">
+<div id="zoom-ui"><button id="zoom-mas" title="Acercar la cámara">➕</button><button id="zoom-menos" title="Alejar la cámara">➖</button><button id="musica-btn" title="Apagar o prender la música">🎵</button><button id="buzon-btn" title="Tu correo de Adviento">📬<i id="buzon-dot"></i></button></div>
+<div id="guide"><div id="guide-arrow">➤</div><div id="guide-txt"></div></div>
+<div id="actions"></div>
+<div id="toast"></div>
+
+<!-- INICIO -->
+<div id="ov-start" class="overlay on center">
+  <div class="start-box">
+    <div class="start-emoji">🎁</div>
+    <h1 id="start-title">Tu Aventura de Diciembre</h1>
+    <p id="start-sub">Un juego hecho solo para ti 💖</p>
+    <button id="btn-start" class="btn big">▶ Jugar</button>
+    <p class="tiny">📱 Izquierda: moverte · Derecha: girar la cámara<br>💻 WASD + ratón · Espacio · E · F</p>
+  </div>
+</div>
+
+<!-- MASCOTAS -->
+<div id="ov-pets" class="overlay passthru">
+  <div class="pets-top">Toca a las mascotas para darles cariño 💕</div>
+  <div class="pets-bottom">
+    <div class="tools">
+      <button id="tool-caress" class="tool on">🤚 Acariciar</button>
+      <button id="tool-feed" class="tool">🍖 Alimentar</button>
+      <button id="pets-exit" class="tool">↩ Salir</button>
+    </div>
+    <div id="pet-cards"></div>
+  </div>
+</div>
+
+<!-- PINTURA -->
+<div id="ov-paint" class="overlay solid">
+  <div id="paint-ui">
+    <div id="paint-head"><span id="paint-title">🎨 Estudio de Pintura</span><button id="paint-close" class="tool">✕</button></div>
+    <div id="paint-prompt"></div>
+    <div id="paint-wrap"><canvas id="paint-canvas" width="768" height="768"></canvas></div>
+    <div id="paint-tools">
+      <div id="paint-colors" class="row scrollx"></div>
+      <div id="paint-stickers" class="row scrollx"></div>
+      <div class="row fill">
+        <button class="tool sz on" data-size="6">●<small>fino</small></button>
+        <button class="tool sz" data-size="16">⬤<small>medio</small></button>
+        <button class="tool sz" data-size="36">⬤<small>grueso</small></button>
+        <button id="paint-eraser" class="tool">🧽<small>borrar</small></button>
+        <button id="paint-undo" class="tool">↶<small>deshacer</small></button>
+        <button id="paint-clear" class="tool">🗑️<small>limpiar</small></button>
+      </div>
+      <button id="paint-save" class="btn" disabled>Siguiente dibujo ➜</button>
+    </div>
+  </div>
+</div>
+
+<!-- ORÁCULO -->
+<div id="ov-quiz" class="overlay dim center">
+  <div class="card scroll" id="quiz-card"></div>
+</div>
+
+<!-- COFRE DEL 24 -->
+<div id="ov-chest" class="overlay dim center">
+  <div class="card scroll" id="chest-card"></div>
+</div>
+
+<!-- CUENTA REGRESIVA -->
+<div id="ov-countdown" class="overlay passthru">
+  <div class="cd-box">
+    <div class="cd-title">🌀 Gran Portal del 31 de Diciembre</div>
+    <div id="cd-clock">
+      <div><b id="cd-d">00</b><span>Días</span></div><i>:</i>
+      <div><b id="cd-h">00</b><span>Horas</span></div><i>:</i>
+      <div><b id="cd-m">00</b><span>Min</span></div><i>:</i>
+      <div><b id="cd-s">00</b><span>Seg</span></div>
+    </div>
+    <div id="cd-msg"></div>
+    <button id="cd-enter" class="btn big red" style="display:none">🚪 Entrar al Capítulo del 31</button>
+    <button id="cd-back" class="btn ghost">🏝️ Seguir explorando el lobby</button>
+  </div>
+</div>
+
+<!-- INTRO 31 -->
+<div id="ov-intro31" class="overlay center">
+  <div class="intro-box">
+    <div class="intro-heart">💓</div>
+    <p id="intro-text"></p>
+    <button id="intro-go" class="btn big red" style="visibility:hidden">🔪 INICIAR CACERÍA</button>
+  </div>
+</div>
+
+<!-- FINAL 31 -->
+<div id="ov-final" class="overlay dim center">
+  <div class="card gold scroll" id="final-card"></div>
+</div>
+
+<!-- CUARTO CYBERPUNK 2D -->
+<div id="ov-room" class="overlay room">
+  <canvas id="room-canvas"></canvas>
+  <div id="room-hint">Toca cualquier cosa del cuarto ✨</div>
+  <div id="room-msg"></div>
+  <div id="room-dialog">
+    <div class="card">
+      <h2>🎵 Consola de música</h2>
+      <p>Se abrirá <b>Spotify</b> con tu playlist. Cuando regreses, el cuarto te estará esperando.</p>
+      <a id="room-spotify" class="btn big green" target="_blank" rel="noopener">▶ Abrir Spotify</a>
+      <button id="room-cancel" class="btn ghost">Ahora no</button>
+    </div>
+  </div>
+</div>
+
+<!-- SEGUNDO LUGAR: LLUVIA DE CARTAS Y VACÍO -->
+<div id="ov-sky" class="overlay sky">
+  <canvas id="fp-canvas"></canvas>
+  <div id="sky-hud">
+    <span id="sky-count">💌 Toca una carta para atraparla</span>
+    <button id="sky-void">✨ Avanzar al Vacío</button>
+    <button id="sky-resume">↩ Volver a donde te quedaste</button>
+    <button id="sky-down" class="tool">⬇ Bajar al lobby</button>
+  </div>
+  <div id="held-ui">
+    <button id="zoom-out" class="tool">➖</button>
+    <button id="zoom-in" class="tool">➕</button>
+    <button id="held-drop" class="btn">Soltar carta</button>
+  </div>
+  <div id="sys"><div class="sys-win" id="sys-win"></div></div>
+</div>
+
+<!-- CAFÉ Y JARDÍN: notitas, cartas y buzón -->
+<div id="ov-lugar" class="overlay dim center">
+  <div class="card scroll" id="lugar-card"></div>
+</div>
+
+<!-- CARTA DE ADVIENTO (correo del 25 al 31) -->
+<div id="ov-adv" class="overlay dim center">
+  <div class="card scroll" id="adv-card"></div>
+</div>
+
+<!-- VISOR DE DIBUJO A PANTALLA COMPLETA -->
+<div id="ov-view" class="overlay center">
+  <img id="view-img" alt="Dibujo">
+  <div id="view-msg"></div>
+  <button id="view-close" class="btn">Cerrar</button>
+</div>
+
+<!-- ADMIN -->
+<div id="ov-admin" class="overlay dim center">
+  <div class="card scroll">
+    <h2>🛠️ Panel Admin</h2>
+    <button class="btn" data-admin="p1">Probar Parte 1 (24 Dic)</button>
+    <button class="btn" data-admin="clock">Ver Reloj Cuenta Regresiva</button>
+    <button class="btn red" data-admin="hunt">Probar Modo Distrito (31 Dic)</button>
+    <button class="btn gold" data-admin="final">Ver Sala Final del 31</button>
+    <button class="btn green" data-admin="room">🌆 Probar Cuarto Cyberpunk 2D</button>
+    <button class="btn" data-admin="sky">🌌 Ir a Escaleras / Modo Kim Dokja</button>
+    <button class="btn ghost" data-admin="stairs">🪜 Ir al pie de las escaleras (Lobby)</button>
+    <button class="btn ghost" data-admin="wall">💌 Ir directo a la galería de cartas</button>
+    <button class="btn" data-admin="cafe">☕ Probar Café de los Enanos</button>
+    <button class="btn green" data-admin="jardin">🌷 Probar Jardín de lo Pequeño</button>
+    <hr>
+    <h3>🚧 Escaleras al cielo</h3>
+    <p class="tiny" id="admin-esc">—</p>
+    <input id="admin-codigo" class="input" type="password" inputmode="numeric" autocomplete="off" placeholder="Código">
+    <button class="btn red" data-admin="esc">🔒 Bloquear / 🔓 Desbloquear</button>
+    <hr>
+    <h3>❄️ Evento de nieve</h3>
+    <p class="tiny" id="admin-nieve">—</p>
+    <div class="row3">
+      <button class="btn ghost" data-admin="nieve">❄️ Cambiar: auto / sí / no</button>
+      <button class="btn ghost" data-admin="nieve-borrar">🧹 Quitar muñecos</button>
+    </div>
+    <hr>
+    <h3>📬 Probar Carta de Adviento</h3>
+    <p class="tiny" id="admin-adv">Fecha real.</p>
+    <div class="row3">
+      <button class="btn ghost" data-admin="adv-abrir">📬 Abrir</button>
+      <button class="btn ghost" data-admin="adv-dia">📅 Día +1</button>
+      <button class="btn ghost" data-admin="adv-real">🕒 Fecha real</button>
+      <button class="btn ghost" data-admin="adv-borrar">🧹 Reiniciar carta</button>
+    </div>
+    <hr>
+    <h3>🌦️ Probar hora y clima del Lobby</h3>
+    <p class="tiny" id="admin-gt">Automático: hora y clima reales de Zona 18.</p>
+    <div class="row3">
+      <button class="btn ghost" data-admin="h-auto">🕒 Real</button>
+      <button class="btn ghost" data-admin="h-6.4">🌅 Amanecer</button>
+      <button class="btn ghost" data-admin="h-12">☀️ Día</button>
+      <button class="btn ghost" data-admin="h-17.6">🌇 Atardecer</button>
+      <button class="btn ghost" data-admin="h-22">🌙 Noche</button>
+      <button class="btn ghost" data-admin="lluvia">🌧️ Lluvia: auto</button>
+    </div>
+    <hr>
+    <h3>🖼️ Ver dibujo recibido por correo</h3>
+    <p class="tiny">Pega aquí el texto Base64 (o el enlace completo) que te llegó. Los saltos de línea y espacios que mete Gmail se limpian solos.</p>
+    <textarea id="admin-b64" class="input" rows="3" placeholder="/9j/4AAQSk... o https://...#verdibujo=..."></textarea>
+    <button class="btn" data-admin="b64">👁️ Mostrar dibujo</button>
+    <button class="btn ghost" data-admin="local">Ver los dibujos guardados en este dispositivo</button>
+    <div id="admin-preview"></div>
+    <hr>
+    <button class="btn ghost" data-admin="reset">🗑️ Reiniciar todo el progreso</button>
+    <button class="btn ghost" data-admin="close">Cerrar</button>
+  </div>
+</div>
+
+<div id="load-err" class="overlay center solid"><div class="start-box"><h1>😿 Sin conexión</h1><p>No se pudo cargar el motor 3D. Revisa tu internet y recarga la página.</p></div></div>
+<div id="fade"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/MTLLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+<script>if(!window.THREE){document.getElementById('load-err').classList.add('on');document.getElementById('ov-start').classList.remove('on');}</script>
+<script src="js/config.js?v=18"></script>
+<script src="js/core.js?v=18"></script>
+<script src="js/roblox.js?v=18"></script>
+<script src="js/mundo.js?v=18"></script>
+<script src="js/pastel.js?v=18"></script>
+<script src="js/ep1.js?v=18"></script>
+<script src="js/ep2.js?v=18"></script>
+<script src="js/room.js?v=18"></script>
+<script src="js/cielo.js?v=18"></script>
+<script src="js/ciudad.js?v=18"></script>
+<script src="js/barrios.js?v=18"></script>
+<script src="js/apolo.js?v=18"></script>
+<script src="js/nieve.js?v=18"></script>
+<script src="js/lugares.js?v=18"></script>
+<script src="js/adviento.js?v=18"></script>
+<script src="js/main.js?v=18"></script>
+</body>
+</html>
