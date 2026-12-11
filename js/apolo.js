@@ -126,7 +126,66 @@ const Apolo = {
     put(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.03), mat(0xffffff)), 0.07, 0.4, 0.42, nie).rotation.z = 0.2;
     put(new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 6), new THREE.MeshBasicMaterial({ visible: false })), 0, 0.45, 0, g);     // zona táctil
     g.userData = { body: b, tail: cola, cab, ojos, orejas, patas, juntas, acc, w: 0, idle: 0, parp: 2, var: null, salto: 0, lame: 0, oreja: 3, apolo: true };
+    if (C.glb) this.ponerGLB(g, C.glb);
     return g;
+  },
+
+  /* ------------------------------------------- modelos hechos en Sculta */
+  // Mila viene de un .glb modelado con Sculta (_sculta/mila.sculta). Sus piezas se cuelgan del mismo
+  // "esqueleto" de modelo() (cuerpo, cabeza, ojos, orejas y patas), así que camina, parpadea, voltea
+  // la carita y se sube al hombro igual que antes. Si el archivo no carga, se queda la versión de bolitas.
+  glbs: {},
+  precargar(url) {
+    if (!url || this.glbs[url]) return this.glbs[url];
+    const e = this.glbs[url] = { escena: null, falta: [], error: false };
+    if (!THREE.GLTFLoader) { e.error = true; return e; }
+    new THREE.GLTFLoader().load(url, gl => {
+      gl.scene.traverse(m => {
+        if (!m.isMesh) return;
+        const c = m.material.color.clone().convertLinearToSRGB().getHex();   // el .glb guarda colores lineales
+        m.material = /^(ojo|pupila|brillo)/.test(m.name) ? glow(c) : mat(c, { emissive: 0x0c0c10 });
+      });
+      e.escena = gl.scene; e.falta.splice(0).forEach(g => this.ponerGLB(g, url));
+    }, undefined, err => { e.error = true; e.falta.length = 0; console.warn('No cargó ' + url, err); });
+    return e;
+  },
+  ponerGLB(g, url) {
+    const e = this.precargar(url);
+    if (!e || e.error) return;
+    if (!e.escena) { e.falta.push(g); return; }
+    const U = g.userData, b = U.body;
+    // Pose de descanso mientras se cuelgan las piezas (por si ya se estaba moviendo cuando terminó de cargar)
+    const nodos = [b, U.cab, ...U.ojos, ...U.orejas, ...U.patas.map(P => P.p), ...U.patas.map(P => P.lo)];
+    const antes = nodos.map(o => [o.position.clone(), o.quaternion.clone(), o.scale.clone()]);
+    U.patas.forEach(P => { P.p.rotation.set(0, 0, 0); P.lo.rotation.set(0, 0, 0); });
+    U.ojos.forEach(o => { o.scale.y = 1; }); b.rotation.set(0, 0, 0); b.position.set(0, 0, 0); b.scale.y = 1; U.cab.rotation.set(0, 0, 0);
+    // Se esconden las bolitas (menos la colita articulada y los accesorios por lugar)
+    const deja = new Set([U.tail, ...Object.values(U.acc)]);
+    const esconder = o => { if (deja.has(o)) return; if (o.isMesh) o.visible = false; o.children.forEach(esconder); };
+    esconder(b);
+    U.acc.collar.children.slice().forEach(o => U.acc.collar.remove(o));   // ya trae su collar morado
+    const m = e.escena.clone(true); g.add(m); g.updateMatrixWorld(true);
+    const piezas = []; m.traverse(o => { if (o.isMesh) piezas.push(o); });
+    // Los ojitos parpadean desde su centro: se mueve el punto de giro al centro de cada ojo nuevo
+    U.ojos.forEach((oj, i) => {
+      const iris = piezas.find(o => (o.name || o.parent.name) === 'ojo_' + i); if (!iris) return;
+      const c = new THREE.Box3().setFromObject(iris).getCenter(new V3());
+      oj.position.copy(U.cab.worldToLocal(c)); antes[nodos.indexOf(oj)][0].copy(oj.position);
+    });
+    g.updateMatrixWorld(true);
+    piezas.forEach(o => {
+      const n = o.name || (o.parent && o.parent.name) || '', i = +(n.match(/_(\d)$/) || [0, 0])[1];
+      const destino = /^cab_/.test(n) ? U.cab
+        : /^(ojo|pupila|brillo)_/.test(n) ? U.ojos[i]
+        : /^(oreja|dentro)_/.test(n) ? U.orejas[i]
+        : /^pata_/.test(n) ? U.patas[i].p
+        : /^(pie|calcetin)_/.test(n) ? U.patas[i].lo
+        : b;
+      destino.attach(o);
+    });
+    g.remove(m);
+    nodos.forEach((o, k) => { o.position.copy(antes[k][0]); o.quaternion.copy(antes[k][1]); o.scale.copy(antes[k][2]); });
+    U.glb = url;
   },
 
   // Viste a Apolo según el lugar (con un pequeño destello al cambiar)

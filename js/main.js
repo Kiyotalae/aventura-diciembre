@@ -144,6 +144,8 @@ const Main = {
     // Modelo 3D real de su avatar: cuando termina de cargar sustituye a la silueta de espera
     Avatar3D.onReady(() => G.refreshAvatar());
     Avatar3D.load();
+    // Mila (modelada con Sculta): se descarga desde ya para que esté lista al llegar al jardín
+    if (CONFIG.MILA && CONFIG.MILA.glb) Apolo.precargar(CONFIG.MILA.glb);
 
     $('#btn-start').addEventListener('click', () => { Sfx.init(); Sfx.unlock(); UI.hide('ov-start'); this.route(); Adviento.avisar(); });
     // Mascotas

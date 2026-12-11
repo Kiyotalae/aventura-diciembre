@@ -294,7 +294,7 @@ const CONFIG = {
          Kitty : calicó (blanca con manchas naranja y negro). Cambia sus colores si no es así.
          Mila  : la bebé gris de patitas blancas (1 mes). Ella la puede cargar en el pecho y Mila se le sube al hombro. --- */
   KITTY: { nombre: 'Kitty', pelaje: '#fbf7f2', puntas: '#ede4da', ojos: '#d9a441', manchas: ['#e08a3c', '#2a2226'] },
-  MILA:  { nombre: 'Mila', pelaje: '#8e8e99', puntas: '#5a5a66', ojos: '#9cc8ec', rayas: true, bebe: true },
+  MILA:  { nombre: 'Mila', pelaje: '#5c544b', puntas: '#1c1918', ojos: '#b8c26b', rayas: true, bebe: true, glb: 'assets/modelos/mila.glb' },
 
   /* --- Quién firma las notitas y cartas (café, jardín, lluvia de cartas, correo de adviento) --- */
   FIRMA: 'Douglas',
