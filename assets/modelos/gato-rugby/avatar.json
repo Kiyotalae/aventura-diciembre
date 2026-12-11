@@ -1,0 +1,9 @@
+{
+  "usuario": "kiyotaale3",
+  "userId": 11249060718,
+  "fuente": "thumbnails.roblox.com/v1/users/avatar-3d (rbxcdn, enlaces 30DAY)",
+  "obj": "30DAY-a8c8ff2e14762406aead3374a46e1fc0",
+  "mtl": "30DAY-8c53290871c49d5bb1fdc5b53c903347",
+  "camera": { "position": { "x": 3.32538e-06, "y": 103.659, "z": -6.97383 }, "direction": { "x": 4.60589e-07, "y": 0.258819, "z": -0.965926 }, "fov": 30.0 },
+  "aabb": { "min": { "x": -0.786607, "y": 100.01, "z": -0.625945 }, "max": { "x": 0.78961, "y": 103.548, "z": 0.707469 } }
+}
