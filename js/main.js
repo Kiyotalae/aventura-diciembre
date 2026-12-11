@@ -147,7 +147,7 @@ const Main = {
     // Mila (modelada con Sculta): se descarga desde ya para que esté lista al llegar al jardín
     if (CONFIG.MILA && CONFIG.MILA.glb) Apolo.precargar(CONFIG.MILA.glb);
 
-    $('#btn-start').addEventListener('click', () => { Sfx.init(); Sfx.unlock(); UI.hide('ov-start'); this.route(); Adviento.avisar(); });
+    $('#btn-start').addEventListener('click', () => { Sfx.init(); Sfx.unlock(); UI.hide('ov-start'); Despertar.preparar(); this.route(); Adviento.avisar(); });
     // Mascotas
     const setTool = t => { Ep1.tool = t; $('#tool-caress').classList.toggle('on', t === 'caress'); $('#tool-feed').classList.toggle('on', t === 'feed'); Sfx.click(); };
     $('#tool-caress').addEventListener('click', () => setTool('caress'));

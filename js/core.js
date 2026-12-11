@@ -590,6 +590,7 @@ const G = {
     Input.onTap = null; Input.onDrag = null; Input.dragId = null; Input.reset();
     this.modeName = name; this.mode = this.modes[name];
     this.mode.enter(opts || {});
+    if (this.alEntrar) { const f = this.alEntrar; this.alEntrar = null; f(name); }   // p. ej. la intro de despertar
     if (typeof Apolo !== 'undefined') Apolo.montar(name);        // Apolo la acompaña si ya lo adoptó
   },
   go(name, opts) { UI.fade(() => this.setMode(name, opts)); },

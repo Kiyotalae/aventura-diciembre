@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1b1035">
 <title>🎁 Tu Aventura de Diciembre</title>
-<link rel="stylesheet" href="css/style.css?v=21">
+<link rel="stylesheet" href="css/style.css?v=22">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -24,6 +24,7 @@
 <div id="guide"><div id="guide-arrow">➤</div><div id="guide-txt"></div></div>
 <div id="actions"></div>
 <div id="toast"></div>
+<div id="despertar"><div id="parpado-arriba" class="parpado"></div><div id="parpado-abajo" class="parpado"></div><button id="despertar-saltar">Saltar intro ⏭</button></div>
 
 <!-- INICIO -->
 <div id="ov-start" class="overlay on center">
@@ -226,22 +227,24 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/MTLLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script>if(!window.THREE){document.getElementById('load-err').classList.add('on');document.getElementById('ov-start').classList.remove('on');}</script>
-<script src="js/config.js?v=21"></script>
-<script src="js/core.js?v=21"></script>
-<script src="js/roblox.js?v=21"></script>
-<script src="js/mundo.js?v=21"></script>
-<script src="js/pastel.js?v=21"></script>
-<script src="js/ep1.js?v=21"></script>
-<script src="js/ep2.js?v=21"></script>
-<script src="js/room.js?v=21"></script>
-<script src="js/cielo.js?v=21"></script>
-<script src="js/ciudad.js?v=21"></script>
-<script src="js/barrios.js?v=21"></script>
-<script src="js/apolo.js?v=21"></script>
-<script src="js/nieve.js?v=21"></script>
-<script src="js/lugares.js?v=21"></script>
-<script src="js/adviento.js?v=21"></script>
-<script src="js/main.js?v=21"></script>
+<script src="js/config.js?v=22"></script>
+<script src="js/core.js?v=22"></script>
+<script src="js/roblox.js?v=22"></script>
+<script src="js/mundo.js?v=22"></script>
+<script src="js/pastel.js?v=22"></script>
+<script src="js/ep1.js?v=22"></script>
+<script src="js/ep2.js?v=22"></script>
+<script src="js/room.js?v=22"></script>
+<script src="js/cielo.js?v=22"></script>
+<script src="js/ciudad.js?v=22"></script>
+<script src="js/barrios.js?v=22"></script>
+<script src="js/apolo.js?v=22"></script>
+<script src="js/nieve.js?v=22"></script>
+<script src="js/lugares.js?v=22"></script>
+<script src="js/adviento.js?v=22"></script>
+<script src="js/despertar.js?v=22"></script>
+<script src="js/main.js?v=22"></script>
 </body>
 </html>
