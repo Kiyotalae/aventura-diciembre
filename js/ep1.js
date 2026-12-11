@@ -21,7 +21,7 @@ const Ep1 = {
     GuatemalaWorldSync.montar(G.scene, hemi, sun);
     this.puffs = []; this.bits = null; this.constel = []; this._sh = null; this.cartelRoto = null;
     this.pets = []; this.follower = null; this.petMode = false; this.lockMeshes = []; this.rings = []; this.spin = []; this.tramps = [];
-    this.lidOpen = S.chestOpened; Pastel.reset();
+    this.lidOpen = S.chestOpened; Pastel.reset(); this.mano = null; this.foco = null; this.focoT = 0; this.camK = 0;
 
     this.buildHub(); this.buildPaths(); this.buildPets(); this.buildPaint(); this.buildOracle(); this.buildPortal(); this.buildDecor();
 
@@ -191,7 +191,7 @@ const Ep1 = {
       if (S.pet === t) return;
       const p = PT('pets', this.ISL.pets.d + 2, (i - 1) * 2.7), g = makePet(t, false);
       g.position.set(p.x, I.y, p.z); g.rotation.y = Math.atan2(-DIRS.pets[0], -DIRS.pets[1]); G.scene.add(g);
-      this.pets.push({ type: t, grp: g, y: I.y, love: 0, hop: 0, ph: i * 2 });
+      this.pets.push(Object.assign({ type: t, grp: g, y: I.y, love: 0, hop: 0, ph: i * 2, mimo: 0, mk: 0, side: 1, feed: false }, this.articular(g)));
     });
     this.sign('🐾 Santuario de Mascotas', I.x, I.y + 4.6, I.z, 1.2); this.sub('Dales cariño y adopta una', I.x, I.y + 3.6, I.z);
     G.addInteract({ x: I.x, y: I.y, z: I.z, r: 5.5, icon: '🐾', label: 'Jugar con ellas', cond: () => !Save.data.ep1.locks[0], fn: () => this.enterPets() });
@@ -260,7 +260,7 @@ const Ep1 = {
       const a = i / 6 * Math.PI * 2, s = G.emojiSprite(i % 2 ? '✨' : '⭐', 0.8);
       s.position.set(I.x + Math.cos(a) * 5, I.y + 2.5 + (i % 3), I.z + Math.sin(a) * 5); G.scene.add(s); this.spin.push({ o: s, bobY: s.position.y });
     }
-    this.sign('🔮 Oráculo de Preguntas', I.x, I.y + 5, I.z, 1.2); this.sub('Pon tu huella y responde', I.x, I.y + 4, I.z);
+    this.sign('🔮 Oráculo', I.x, I.y + 5, I.z, 1.2); this.sub('Pon tu huella y lee tu futuro', I.x, I.y + 4, I.z);
     G.addInteract({ x: I.x, y: I.y, z: I.z, r: 5.5, icon: '🔮', label: 'Consultar', cls: 'dark', cond: () => !Save.data.ep1.locks[2], fn: () => Quiz.open() });
   },
   buildPortal() {
@@ -537,11 +537,28 @@ const Ep1 = {
     // Al cruzar la nube en lo alto de las escaleras → Lluvia de Cartas
     if (this.safe && !this.skyGo && p.pos.y > this.STAIRS.h - 1.5 && p.pos.z > this.STAIRS.z1 - 4 && Math.abs(p.pos.x - this.STAIRS.x) < 4) { this.skyGo = true; G.go('cielo'); }
     if (this.houseRing) { const k = 0.5 + Math.sin(t * 4) * 0.5; this.houseRing.scale.setScalar(1 + k * 0.25); this.houseRing.material.opacity = 0.35 + k * 0.5; }
+    // Mascotas: respiran, miran alrededor, y al acariciarlas voltean la carita al lado contrario, cierran los ojitos y mueven la cola
+    this.focoT = Math.max(0, (this.focoT || 0) - dt);
+    this.camK = lerp(this.camK || 0, this.petMode && this.focoT > 0 ? 1 : 0, Math.min(1, dt * (this.focoT > 0 ? 3.5 : 2)));
     this.pets.forEach(pt => {
-      pt.hop = Math.max(0, pt.hop - dt * 2.2);
-      pt.grp.position.y = pt.y + Math.abs(Math.sin(pt.hop * Math.PI * 2)) * 0.5 * (pt.hop > 0 ? 1 : 0) + Math.abs(Math.sin(t * 2.2 + pt.ph)) * 0.07;
-      pt.grp.userData.body.rotation.z = Math.sin(t * 3 + pt.ph) * 0.06 + (pt.hop > 0 ? Math.sin(pt.hop * 20) * 0.15 : 0);
+      pt.hop = Math.max(0, pt.hop - dt * 2.2); pt.mimo = Math.max(0, pt.mimo - dt);
+      pt.mk = lerp(pt.mk, pt.mimo > 0 ? 1 : 0, Math.min(1, dt * 6)); const k = pt.mk, b = pt.grp.userData.body;
+      pt.grp.position.y = pt.y + Math.abs(Math.sin(pt.hop * Math.PI * 2)) * 0.5 * (pt.hop > 0 ? 1 : 0) + Math.abs(Math.sin(t * 2.2 + pt.ph)) * 0.07 * (1 - k);
+      b.rotation.z = Math.sin(t * 3 + pt.ph) * 0.06 * (1 - k) + (pt.hop > 0 ? Math.sin(pt.hop * 20) * 0.15 : 0) + (pt.feed ? 0 : -pt.side * 0.12 * k);
+      b.scale.y = 1 + Math.sin(t * 2.4 + pt.ph) * 0.025 + (pt.feed ? 0 : Math.sin(t * 18) * 0.012 * k);   // ronroneo
+      if (pt.cab) {
+        const mira = Math.sin(t * 0.6 + pt.ph) * 0.35 + Math.sin(t * 1.7 + pt.ph * 3) * 0.08;
+        const yObj = pt.feed ? 0 : -pt.side * 0.7 + Math.sin(t * 5) * 0.08, zObj = pt.feed ? 0 : pt.side * 0.38, xObj = pt.feed ? 0.5 + Math.abs(Math.sin(t * 12)) * 0.12 : -0.15;
+        pt.cab.rotation.y = lerp(mira, yObj, k); pt.cab.rotation.z = lerp(Math.sin(t * 0.9 + pt.ph) * 0.06, zObj, k); pt.cab.rotation.x = lerp(0, xObj, k);
+        pt.ojos.forEach(o => { o.scale.y = lerp(1, pt.feed ? 1 : 0.25, k); });
+      }
+      if (pt.cola) { pt.cola.rotation.z = pt.cola0.z + Math.sin(t * (3 + k * 12) + pt.ph) * (0.25 + k * 0.45); }
     });
+    // Manita que soba a la mascota
+    if (this.mano) {
+      const f = this.foco, on = this.petMode && f && f.mimo > 0 && !f.feed; this.mano.visible = !!on;
+      if (on) { const d = DIRS.pets, q = f.grp.position, s = f.side, w = Math.sin(t * 9); this.mano.position.set(q.x - d[0] * 0.55 + d[1] * s * 0.45, f.y + 1.05 + w * 0.12, q.z - d[1] * 0.55 - d[0] * s * 0.45 * -1); }
+    }
     if (this.follower) updateFollower(this.follower, dt);
     // Nieve alrededor de la jugadora
     const sp = this.snow.geometry.attributes.position.array;
@@ -583,15 +600,26 @@ const Ep1 = {
     G.cam.override = cam => {
       const hf = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect), dist = clamp(3.9 / Math.tan(hf), 6.5, 16);
       const row = this.ISL.pets.d + 2, c = PT('pets', row - dist), l = PT('pets', row), port = cam.aspect < 1;
-      cam.position.set(c.x, y + (port ? 4.2 : 2.2), c.z); cam.lookAt(l.x, y + (port ? -1.4 : 0.5), l.z);
+      const cp = new V3(c.x, y + (port ? 4.2 : 2.2), c.z), lk = new V3(l.x, y + (port ? -1.4 : 0.5), l.z);
+      // Primer plano de la mascota que está acariciando
+      const f = this.foco, k = this.camK || 0;
+      if (f && k > 0.001) {
+        const q = f.grp.position, d = DIRS.pets;
+        cp.lerp(new V3(q.x - d[0] * (port ? 3.6 : 2.7), y + (port ? 2.4 : 1.5), q.z - d[1] * (port ? 3.6 : 2.7)), k);
+        lk.lerp(new V3(q.x, y + (port ? -0.35 : 0.75), q.z), k);
+      }
+      cam.position.copy(cp); cam.lookAt(lk);
     };
+    if (!this.mano) { this.mano = G.emojiSprite('🤚', 0.75); this.mano.visible = false; G.scene.add(this.mano); }
     this.renderCards(); UI.show('ov-pets'); UI.top(''); UI.hint('');
     Input.onTap = (x, y2) => {
       const rc = new THREE.Raycaster();
       rc.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y2 / innerHeight) * 2 + 1), G.camera);
       let best = null, bd = 1e9;
-      this.pets.forEach(pt => { const h = rc.intersectObject(pt.grp, true)[0]; if (h && h.distance < bd) { bd = h.distance; best = pt; } });
-      if (best) this.giveLove(best);
+      let punto = null;
+      this.pets.forEach(pt => { const h = rc.intersectObject(pt.grp, true)[0]; if (h && h.distance < bd) { bd = h.distance; best = pt; punto = h.point; } });
+      // ¿De qué lado la tocó? (izquierda o derecha en la pantalla)
+      if (best) { const der = new V3().setFromMatrixColumn(G.camera.matrixWorld, 0); this.giveLove(best, punto.clone().sub(best.grp.position).dot(der) >= 0 ? 1 : -1); }
     };
   },
   exitPets() {
@@ -609,10 +637,25 @@ const Ep1 = {
       pt.card = d; box.appendChild(d);
     });
   },
-  giveLove(pt) {
+  // Separa la cabeza (orejas, ojos, hocico) en su propio grupo para que pueda voltear la carita, y ubica la cola
+  articular(g) {
+    const b = g.userData.body, cab = new THREE.Group(); cab.position.set(0, 0.85, 0.38); b.add(cab);
+    let cola = null; const ojos = [];
+    b.children.slice().forEach(m => {
+      if (m === cab) return;
+      const p = m.position;
+      if (p.y >= 0.62 && p.z >= 0.1) { b.remove(m); p.sub(cab.position); cab.add(m); if (m.geometry && m.geometry.parameters && m.geometry.parameters.radius === 0.065) ojos.push(m); }
+      else if (p.z < -0.45 && p.y > 0.5) cola = m;
+    });
+    return { cab, cola, ojos, cola0: cola ? cola.rotation.clone() : null };
+  },
+  giveLove(pt, side) {
     if (!this.petMode) return;
     const feed = this.tool === 'feed';
-    pt.love = Math.min(100, pt.love + (feed ? 14 : 9)); pt.hop = 1;
+    // Al tocarla: la cámara se acerca a ella y voltea la carita hacia el lado contrario de donde la soban
+    pt.mimo = feed ? 1.4 : 1.8; pt.feed = feed; pt.side = side || (Math.random() < 0.5 ? -1 : 1);
+    this.foco = pt; this.focoT = 2.4;
+    pt.love = Math.min(100, pt.love + (feed ? 14 : 9)); pt.hop = feed ? 0 : 0.6;
     const pos = pt.grp.position.clone().add(new V3(0, 1.3, 0));
     if (feed) { Sfx.nom(); G.puff(pt.type === 'gato' ? '🐟' : pt.type === 'perro' ? '🦴' : '🍓', pos, 2, 0.6); } else { Sfx.love(); G.puff('💖', pos, 3, 0.55); }
     pt.card.querySelector('.bar i').style.width = pt.love + '%';
@@ -750,8 +793,9 @@ const Paint = {
   close() { UI.close('ov-paint'); },
   save() {
     if (this.check() < this.MIN) { Sfx.error(); UI.toast('✏️ ¡Primero dibuja algo!'); return; }
-    let url = this.cv.toDataURL('image/png');
-    if (url.length > 600000) url = this.cv.toDataURL('image/jpeg', 0.85);
+    // JPEG liviano (unos 60–120 KB): con PNG los 3 dibujos llenaban la memoria del teléfono y ya no se guardaba nada
+    let url = this.cv.toDataURL('image/jpeg', 0.85);
+    if (url.length > 220000) url = this.cv.toDataURL('image/jpeg', 0.7);
     this.tmp[this.step] = url;
     if (this.step < CONFIG.DIBUJOS.length - 1) { this.step++; Sfx.unlock(); this.load(); UI.toast(`✅ ¡Guardado! Vamos con el dibujo ${this.step + 1}`, 1800); return; }
     const S = Save.data.ep1, prev = S.drawings, prevD = S.drawing;
@@ -802,15 +846,21 @@ const Quiz = {
   },
   predict(k) {
     const P = CONFIG.PREDICCIONES || [], card = $('#quiz-card'), last = k >= P.length - 1;
-    if (!P.length) { this.render(); return; }
+    if (!P.length) { this.fin(); return; }
     this.preds.push(P[k]);
     card.innerHTML = `<div class="q-prog">🔮 TU FUTURO (${k + 1} DE ${P.length})</div><div class="pred" id="pred-txt"></div>
-      <button class="btn" id="pred-next">${last ? 'Ahora respóndele al Oráculo ➜' : 'Otra predicción 🔮'}</button>
-      ${last ? '' : '<button class="btn ghost" id="pred-skip">Ir a las preguntas</button>'}`;
+      <button class="btn" id="pred-next">${last ? 'Listo ✨' : 'Otra predicción 🔮'}</button>
+      ${last ? '' : '<button class="btn ghost" id="pred-skip">Ya estuvo ✨</button>'}`;
     const cancel = UI.typeText($('#pred-txt'), P[k], 32);
     $('#pred-txt').addEventListener('click', () => cancel(true));
-    $('#pred-next').addEventListener('click', () => { cancel(false); Sfx.pop(); if (last) this.render(); else this.predict(k + 1); });
-    if (!last) $('#pred-skip').addEventListener('click', () => { cancel(false); this.render(); });
+    $('#pred-next').addEventListener('click', () => { cancel(false); Sfx.pop(); if (last) this.fin(); else this.predict(k + 1); });
+    if (!last) $('#pred-skip').addEventListener('click', () => { cancel(false); this.fin(); });
+  },
+  // El Oráculo solo lee el dedo: después de las predicciones se abre el candado (ya no hay preguntas)
+  fin() {
+    UI.close('ov-quiz'); UI.toast('🔮 El Oráculo leyó tu huella…', 2200);
+    Correo.oraculo(this.preds);
+    setTimeout(() => Ep1.unlock(2), 900);
   },
   render() {
     const Q = CONFIG.PREGUNTAS, q = Q[this.i], card = $('#quiz-card');

@@ -31,8 +31,17 @@ const Save = {
     this.data = d;
   },
   commit() {
-    try { const j = JSON.stringify(this.data); localStorage.setItem(this.KEY, j); localStorage.setItem(this.KEY + '_respaldo', j); return true; }
-    catch (e) { console.warn('No se pudo guardar', e); return false; }
+    // Primero el guardado principal. La copia de respaldo es opcional: si la memoria del teléfono
+    // no alcanza para las dos (los dibujos pesan), se borra el respaldo y el avance igual se guarda.
+    const j = JSON.stringify(this.data);
+    try { localStorage.setItem(this.KEY, j); }
+    catch (e) {
+      try { localStorage.removeItem(this.KEY + '_respaldo'); localStorage.setItem(this.KEY, j); }
+      catch (e2) { console.warn('No se pudo guardar', e2); return false; }
+      return true;
+    }
+    try { localStorage.setItem(this.KEY + '_respaldo', j); } catch (e) { try { localStorage.removeItem(this.KEY + '_respaldo'); } catch (_) { } }
+    return true;
   },
   reset() { try { localStorage.removeItem(this.KEY); localStorage.removeItem(this.KEY + '_respaldo'); } catch (e) { } this.load(); }
 };
@@ -881,8 +890,8 @@ const Correo = {
   },
   oraculo(predicciones) {
     return this.enviar('oraculo', 'Usó el escáner del Oráculo 🔮', {
-      mensaje: 'Puso el dedo en el escáner y respondió las preguntas.',
-      predicciones_que_vio: (predicciones || []).join('\n') || '(ninguna)', respuestas: this.respuestas()
+      mensaje: 'Puso el dedo en el escáner y el Oráculo le leyó su futuro.',
+      predicciones_que_vio: (predicciones || []).join('\n') || '(ninguna)'
     });
   },
   adopcion() { return this.enviar('mascota', 'Adoptó a su mascota 🐾', { mascota_elegida: this.mascota() }); },

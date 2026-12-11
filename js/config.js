@@ -236,7 +236,7 @@ const CONFIG = {
          "bloqueadas" es como llegan en su teléfono al subir la página.
          En el Panel Admin se bloquean o desbloquean con el código (se guarda en ESE teléfono). --- */
   ESCALERAS: {
-    bloqueadas: false,
+    bloqueadas: true,
     codigo: '313131',
     letrero: '🚧 FUERA DE SERVICIO',
     sub: 'Las escaleras están cerradas por ahora 🔒',
