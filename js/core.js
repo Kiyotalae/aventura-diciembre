@@ -208,7 +208,7 @@ const Sfx = {
 const Input = {
   mx: 0, my: 0, keys: {}, lx: 0, ly: 0,
   joyId: null, lookId: null, jx: 0, jy: 0, lastX: 0, lastY: 0,
-  taps: {}, onTap: null,
+  taps: {}, onTap: null, onDrag: null, dragId: null,
 
   init() {
     const L = $('#touch-layer'), joy = $('#joy'), knob = $('#joy-knob');
@@ -217,6 +217,8 @@ const Input = {
     L.addEventListener('pointerdown', e => {
       e.preventDefault();
       try { L.setPointerCapture(e.pointerId); } catch (_) { }
+      // Arrastre libre (por ejemplo, sobar a una mascota con el dedo): si el modo lo toma, no mueve la cámara
+      if (this.onDrag && this.dragId == null && this.onDrag('down', e.clientX, e.clientY)) { this.dragId = e.pointerId; return; }
       this.taps[e.pointerId] = { x: e.clientX, y: e.clientY, t: performance.now() };
       const busy = G.busy;
       if (e.pointerType !== 'mouse' && e.clientX < innerWidth / 2 && this.joyId === null && !busy) {
@@ -232,6 +234,7 @@ const Input = {
       }
     });
     L.addEventListener('pointermove', e => {
+      if (e.pointerId === this.dragId) { if (this.onDrag) this.onDrag('move', e.clientX, e.clientY); return; }
       if (this.pinchId != null && (e.pointerId === this.pinchId || e.pointerId === this.lookId)) {
         if (e.pointerId === this.pinchId) { this.px = e.clientX; this.py = e.clientY; } else { this.lastX = e.clientX; this.lastY = e.clientY; }
         this.setZoom(this.zoom0 * this.pinch0 / Math.max(30, Math.hypot(this.px - this.lastX, this.py - this.lastY))); return;
@@ -248,6 +251,7 @@ const Input = {
       }
     });
     const up = e => {
+      if (e.pointerId === this.dragId) { this.dragId = null; if (this.onDrag) this.onDrag('up', e.clientX, e.clientY); return; }
       const tp = this.taps[e.pointerId]; delete this.taps[e.pointerId];
       if (e.pointerId === this.joyId) endJoy();
       if (e.pointerId === this.pinchId) this.pinchId = null;
@@ -583,7 +587,7 @@ const G = {
   setMode(name, opts) {
     if (this.mode && this.mode.exit) this.mode.exit();
     UI.hideAll(); UI.top(''); UI.hint(''); UI.sig = null; UI.setActions([]);
-    Input.onTap = null; Input.reset();
+    Input.onTap = null; Input.onDrag = null; Input.dragId = null; Input.reset();
     this.modeName = name; this.mode = this.modes[name];
     this.mode.enter(opts || {});
     if (typeof Apolo !== 'undefined') Apolo.montar(name);        // Apolo la acompaña si ya lo adoptó

@@ -556,8 +556,9 @@ const Ep1 = {
     });
     // Manita que soba a la mascota
     if (this.mano) {
-      const f = this.foco, on = this.petMode && f && f.mimo > 0 && !f.feed; this.mano.visible = !!on;
-      if (on) { const d = DIRS.pets, q = f.grp.position, s = f.side, w = Math.sin(t * 9); this.mano.position.set(q.x - d[0] * 0.55 + d[1] * s * 0.45, f.y + 1.05 + w * 0.12, q.z - d[1] * 0.55 - d[0] * s * 0.45 * -1); }
+      const f = this.foco, on = this.petMode && f && f.mimo > 0 && !f.feed, so = this.sobando; this.mano.visible = !!on;
+      if (so && so.pos) { so.pt.mimo = Math.max(so.pt.mimo, 0.3); this.mano.visible = true; this.mano.position.copy(so.pos); so.pt.cab && (so.pt.cab.rotation.x += (so.hy || 0) * 0.3); }
+      else if (on) { const d = DIRS.pets, q = f.grp.position, s = f.side, w = Math.sin(t * 9); this.mano.position.set(q.x - d[0] * 0.55 + d[1] * s * 0.45, f.y + 1.05 + w * 0.12, q.z - d[1] * 0.55 - d[0] * s * 0.45 * -1); }
     }
     if (this.follower) updateFollower(this.follower, dt);
     // Nieve alrededor de la jugadora
@@ -610,7 +611,7 @@ const Ep1 = {
       }
       cam.position.copy(cp); cam.lookAt(lk);
     };
-    if (!this.mano) { this.mano = G.emojiSprite('🤚', 0.75); this.mano.visible = false; G.scene.add(this.mano); }
+    if (!this.mano) { this.mano = G.emojiSprite('🤚', 0.5); this.mano.material.depthTest = false; this.mano.renderOrder = 999; this.mano.visible = false; G.scene.add(this.mano); }
     this.renderCards(); UI.show('ov-pets'); UI.top(''); UI.hint('');
     Input.onTap = (x, y2) => {
       const rc = new THREE.Raycaster();
@@ -621,9 +622,49 @@ const Ep1 = {
       // ¿De qué lado la tocó? (izquierda o derecha en la pantalla)
       if (best) { const der = new V3().setFromMatrixColumn(G.camera.matrixWorld, 0); this.giveLove(best, punto.clone().sub(best.grp.position).dot(der) >= 0 ? 1 : -1); }
     };
+    // Sobar libre: pone el dedo sobre una mascota y la manita sigue su dedo; la mascota reacciona al mismo tiempo
+    Input.onDrag = (fase, x, y2) => this.sobar(fase, x, y2);
+  },
+  sobar(fase, x, y2) {
+    if (!this.petMode) return false;
+    const rc = new THREE.Raycaster(), cam = G.camera;
+    rc.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y2 / innerHeight) * 2 + 1), cam);
+    if (fase === 'down') {
+      if (this.tool === 'feed') return false;                 // con comida se sigue tocando normal
+      let best = null, bd = 1e9;
+      this.pets.forEach(pt => { const h = rc.intersectObject(pt.grp, true)[0]; if (h && h.distance < bd) { bd = h.distance; best = pt; } });
+      if (!best) return false;
+      this.sobando = { pt: best, x, y: y2, mov: 0, ac: 0, last: null };
+      this.foco = best; this.focoT = 2.4; best.feed = false;
+    }
+    const s = this.sobando; if (!s) return false;
+    const pt = s.pt;
+    if (fase === 'up') {
+      // Si casi no movió el dedo, cuenta como un toque normal
+      if (s.mov < 0.25) this.giveLove(pt, s.hx >= 0 ? 1 : -1); else pt.mimo = 0.7;
+      this.sobando = null; return true;
+    }
+    // La mano va en un plano frente a la cabecita, mirando a la cámara
+    const cabeza = pt.cab ? pt.cab.getWorldPosition(new V3()) : pt.grp.position.clone().add(new V3(0, 0.85, 0));
+    const n = new V3().setFromMatrixColumn(cam.matrixWorld, 2), plano = new THREE.Plane().setFromNormalAndCoplanarPoint(n, cabeza.clone().addScaledVector(n, 0.45));
+    const p = rc.ray.intersectPlane(plano, new V3()); if (!p) return true;
+    const der = new V3().setFromMatrixColumn(cam.matrixWorld, 0), arr = new V3().setFromMatrixColumn(cam.matrixWorld, 1), off = p.clone().sub(cabeza);
+    s.hx = clamp(off.dot(der) / 0.55, -1, 1); s.hy = clamp(off.dot(arr) / 0.55, -1, 1); s.pos = p;
+    if (s.last) {
+      const d = p.distanceTo(s.last); s.mov += d; s.ac += d;
+      // Cada caricia (un tramo de sobada) le sube el cariño, con corazoncitos
+      if (s.ac > 0.7) {
+        s.ac = 0; pt.love = Math.min(100, pt.love + 5); Sfx.love(); G.puff('💖', cabeza.clone().add(new V3(0, 0.5, 0)), 1, 0.4);
+        pt.card.querySelector('.bar i').style.width = pt.love + '%';
+        const b = pt.card.querySelector('button');
+        if (pt.love >= 100 && b.disabled) { b.disabled = false; Sfx.unlock(); UI.toast(`${CONFIG.MASCOTAS[pt.type].emoji} ¡${CONFIG.MASCOTAS[pt.type].nombre} te adora! Ya puedes adoptarla`, 2600); }
+      }
+    }
+    s.last = p; pt.mimo = 0.6; pt.side = s.hx; this.focoT = 2.4;
+    return true;
   },
   exitPets() {
-    this.petMode = false; G.busy = false; G.cam.override = null; Input.onTap = null; UI.hide('ov-pets');
+    this.petMode = false; G.busy = false; G.cam.override = null; Input.onTap = null; Input.onDrag = null; this.sobando = null; UI.hide('ov-pets');
     G.player.group.visible = true; if (this.follower) this.follower.grp.visible = true;
     this.refresh();
   },
