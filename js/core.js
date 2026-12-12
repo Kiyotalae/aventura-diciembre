@@ -488,13 +488,62 @@ function animAvatar(g, dt, moving, air, rate) {
   else { P.armL.rotation.x = s; P.armR.rotation.x = -s; P.legL.rotation.x = -s; P.legR.rotation.x = s; }
 }
 
+/* Modelos hechos con Sculta (recetas en _sculta/*.sculta, archivos en assets/modelos/).
+   Se precargan al abrir el juego. Si un archivo todavía no llega o falla, se usa la versión de bolitas.
+   Nombres de las piezas: cab_* = cabeza (voltea), ojo_i + brillo_i = cada ojito (parpadea),
+   cola* = colita (se menea desde su base); todo lo demás es el cuerpo. */
+const Modelos = {
+  ARCHIVOS: { gato: 'assets/modelos/mascotas/mochi.glb', perro: 'assets/modelos/mascotas/nube.glb', zorro: 'assets/modelos/mascotas/canela.glb',
+    enano: 'assets/modelos/enano.glb', peluche: 'assets/modelos/peluche.glb' },
+  listos: {},
+  precargar() {
+    if (!THREE.GLTFLoader) return;
+    Object.keys(this.ARCHIVOS).forEach(k => new THREE.GLTFLoader().load(this.ARCHIVOS[k], gl => { this.listos[k] = this.piezas(gl.scene); },
+      undefined, e => console.warn('No cargó el modelo de ' + k, e)));
+  },
+  // Cada pieza queda con su geometría centrada y su color en sRGB (el .glb los guarda lineales)
+  piezas(esc) {
+    esc.updateMatrixWorld(true); const out = [];
+    esc.traverse(m => {
+      if (!m.isMesh) return;
+      const n = m.name || (m.parent && m.parent.name) || '', geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
+      geo.computeBoundingBox(); const bb = geo.boundingBox;
+      out.push({ n, geo, bb, col: m.material.color.clone().convertLinearToSRGB().getHex(), luz: /^(ojo|brillo)_/.test(n) });
+    });
+    return out;
+  },
+  // Arma el animalito dentro de b con sus articulaciones (las mismas que usa el Santuario).
+  // tinte(nombre) puede devolver otro color para esa pieza, o null para no ponerla.
+  armarMascota(b, P, tinte) {
+    const cab = new THREE.Group(); cab.position.set(0, 0.85, 0.38); b.add(cab);
+    const colaP = P.find(p => p.n === 'cola'), cola = new THREE.Group(); b.add(cola);
+    if (colaP) cola.position.set((colaP.bb.min.x + colaP.bb.max.x) / 2, colaP.bb.min.y, colaP.bb.max.z);   // base de la colita
+    const ojos = [0, 1].map(i => {
+      const o = new THREE.Group(), iris = P.find(p => p.n === 'ojo_' + i);
+      if (iris) o.position.copy(iris.bb.getCenter(new V3())).sub(cab.position);
+      cab.add(o); return o;
+    });
+    P.forEach(p => {
+      const t = tinte ? tinte(p.n) : undefined; if (t === null) return;
+      const col = t === undefined ? p.col : t, m = new THREE.Mesh(p.geo, p.luz ? glow(col) : mat(col)), i = +(p.n.match(/_(\d)$/) || [0, 0])[1];
+      const padre = /^(ojo|brillo)_/.test(p.n) ? ojos[i] : /^cab_/.test(p.n) ? cab : /^cola/.test(p.n) ? cola : b;
+      // La geometría está en coordenadas del cuerpo: se resta dónde queda el padre
+      const w = padre === b ? new V3() : padre.position.clone(); if (padre.parent === cab) w.add(cab.position);
+      m.position.set(-w.x, -w.y, -w.z); padre.add(m);
+    });
+    b.userData.art = { cab, cola, ojos, cola0: cola.rotation.clone() };
+  }
+};
+
 // Mascotas. festive = versión evolucionada de Año Nuevo.
 function makePet(type, festive) {
   const g = new THREE.Group(), b = new THREE.Group(); g.add(b);
+  const M = Modelos.listos[type];
   const eye = (x, y, z) => { put(new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), glow(0x1a1a1a)), x, y, z, b); put(new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 4), glow(0xffffff)), x + 0.02, y + 0.03, z + 0.05, b); };
   const legs = (c) => [[-0.2, 0.3], [0.2, 0.3], [-0.2, -0.3], [0.2, -0.3]].forEach(([x, z]) => put(sph(0.13, c), x, 0.12, z, b));
   let headY = 0.85, headZ = 0.42;
-  if (type === 'gato') {
+  if (M) Modelos.armarMascota(b, M);
+  else if (type === 'gato') {
     const c = 0xffc9de, c2 = 0xff8fbf;
     const body = put(sph(0.42, c), 0, 0.48, 0, b); body.scale.set(1, 0.9, 1.25);
     put(sph(0.36, c), 0, headY, headZ, b);
@@ -530,6 +579,7 @@ function makePet(type, festive) {
   }
   if (festive) {
     // Evolución de Año Nuevo: más grande, gorro de fiesta, bufanda dorada, alitas y estrella
+    if (M && type === 'perro') headY += 0.15;   // el gorrito va encima del copete de nube
     put(cone(0.2, 0.5, 0xffd54a, 12), 0, headY + 0.58, headZ - 0.02, b);
     put(sph(0.08, 0xff4fa3), 0, headY + 0.86, headZ - 0.02, b);
     [0.12, 0.3].forEach((h, i) => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.2 - h * 0.35, 0.03, 6, 14), glow(i ? 0x22e0ff : 0xff4fa3)); r.rotation.x = Math.PI / 2; put(r, 0, headY + 0.36 + h, headZ - 0.02, b); });

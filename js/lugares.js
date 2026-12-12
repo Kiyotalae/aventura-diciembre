@@ -15,6 +15,13 @@ const Lugares = {
   gatito(d) {
     const g = new THREE.Group(), b = new THREE.Group(); g.add(b);
     const c = new THREE.Color(d.color || '#ffc9de').getHex(), m = d.mancha ? new THREE.Color(d.mancha).getHex() : null;
+    // Modelado con Sculta (_sculta/enano.sculta): se pinta con el pelaje y las manchas de cada gatito
+    const M = Modelos.listos.enano;
+    if (M) {
+      const m2 = d.mancha2 ? new THREE.Color(d.mancha2).getHex() : null;
+      Modelos.armarMascota(b, M, n => /^pelaje/.test(n) ? c : /^mancha2/.test(n) ? m2 : /^mancha/.test(n) ? m : /^(patas|cola)/.test(n) ? (m != null ? m : c) : undefined);
+      g.userData = { body: b, tail: b.userData.art.cola }; return g;
+    }
     const body = put(sph(0.3, c), 0, 0.3, 0, b); body.scale.set(1, 0.88, 1.25);
     put(sph(0.27, c), 0, 0.62, 0.3, b);
     [-0.15, 0.15].forEach(x => { put(cone(0.1, 0.2, c, 4), x, 0.88, 0.3, b).rotation.y = Math.PI / 4; put(cone(0.05, 0.11, 0xff9fc2, 4), x, 0.86, 0.34, b).rotation.y = Math.PI / 4; });
@@ -29,6 +36,13 @@ const Lugares = {
   // Peluche original (osito o conejito) sentado, con moño
   peluche(conejo, color) {
     const g = new THREE.Group(), c = color;
+    // Modelado con Sculta (_sculta/peluche.sculta): un solo modelo, con orejas de osito o de conejito
+    const M = Modelos.listos.peluche;
+    if (M) {
+      const otro = conejo ? /_oso$/ : /_conejo$/;
+      Modelos.armarMascota(g, M, n => otro.test(n) ? null : /^(pelaje|orejas)/.test(n) ? c : undefined);
+      return g;
+    }
     put(sph(0.32, c), 0, 0.3, 0, g).scale.set(1, 1.05, 0.9); put(sph(0.26, c), 0, 0.76, 0.02, g);
     [-0.17, 0.17].forEach(x => { const e = put(sph(0.1, c), x, conejo ? 1.14 : 1.0, 0, g); if (conejo) e.scale.set(0.8, 2.4, 0.6); });
     [-0.26, 0.26].forEach(x => { put(sph(0.12, c), x, 0.4, 0.14, g); put(sph(0.13, c), x * 0.8, 0.1, 0.24, g); });

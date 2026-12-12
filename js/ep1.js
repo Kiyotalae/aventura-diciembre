@@ -680,6 +680,7 @@ const Ep1 = {
   },
   // Separa la cabeza (orejas, ojos, hocico) en su propio grupo para que pueda voltear la carita, y ubica la cola
   articular(g) {
+    if (g.userData.body.userData.art) return g.userData.body.userData.art;   // las de Sculta ya vienen articuladas
     const b = g.userData.body, cab = new THREE.Group(); cab.position.set(0, 0.85, 0.38); b.add(cab);
     let cola = null; const ojos = [];
     b.children.slice().forEach(m => {

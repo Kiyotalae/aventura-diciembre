@@ -146,6 +146,7 @@ const Main = {
     Avatar3D.load();
     // Mila (modelada con Sculta): se descarga desde ya para que esté lista al llegar al jardín
     if (CONFIG.MILA && CONFIG.MILA.glb) Apolo.precargar(CONFIG.MILA.glb);
+    Modelos.precargar();                                     // mascotas del Santuario hechas con Sculta
 
     $('#btn-start').addEventListener('click', () => { Sfx.init(); Sfx.unlock(); UI.hide('ov-start'); Despertar.preparar(); this.route(); Adviento.avisar(); });
     // Mascotas
