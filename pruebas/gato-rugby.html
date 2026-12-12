@@ -86,11 +86,11 @@ const PIEZAS = {
 };
 // Articulaciones en coordenadas del modelo (ya sin el +100 de Roblox)
 const ART = {
-  raiz: [0, 1.5, 0], cadera: [0, 1.5, 0], torso: [0, 1.6, 0], cabeza: [0, 2.72, 0.05],
-  brazoD: [0.36, 2.6, -0.02], antebrazoD: [0.46, 1.93, -0.17], manoD: [0.49, 1.46, -0.28],
-  brazoI: [-0.38, 2.6, -0.02], antebrazoI: [-0.46, 1.93, -0.17], manoI: [-0.49, 1.46, -0.28],
-  musloD: [0.43, 1.45, -0.02], piernaD: [0.46, 0.56, -0.01], pieD: [0.47, 0.27, 0.0],
-  musloI: [-0.43, 1.45, -0.02], piernaI: [-0.46, 0.56, -0.01], pieI: [-0.47, 0.27, 0.0]
+  raiz: [0, 1.5, 0], cadera: [0, 1.5, 0.05], torso: [0, 1.75, 0.05], cabeza: [0, 2.68, 0.02],
+  brazoD: [0.36, 2.58, -0.02], antebrazoD: [0.46, 1.92, -0.16], manoD: [0.49, 1.46, -0.28],
+  brazoI: [-0.37, 2.58, -0.02], antebrazoI: [-0.46, 1.92, -0.16], manoI: [-0.49, 1.46, -0.28],
+  musloD: [0.43, 1.45, -0.02], piernaD: [0.46, 0.56, -0.01], pieD: [0.47, 0.27, 0.05],
+  musloI: [-0.43, 1.45, -0.02], piernaI: [-0.46, 0.56, -0.01], pieI: [-0.47, 0.27, 0.05]
 };
 const PADRE = { torso: 'raiz', cadera: 'raiz', cabeza: 'torso', brazoD: 'torso', antebrazoD: 'brazoD', manoD: 'antebrazoD', brazoI: 'torso', antebrazoI: 'brazoI', manoI: 'antebrazoI',
   musloD: 'raiz', piernaD: 'musloD', pieD: 'piernaD', musloI: 'raiz', piernaI: 'musloI', pieI: 'piernaI' };
@@ -118,9 +118,9 @@ function armarGato(plantilla) {
   // Rellenos de pelaje por dentro: si una unión se abre al girar, se ve café en vez de hueco
   const pelo = mat(PELAJE);
   const relleno = (hb, r, x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), pelo); m.position.set(x, y, z); m.scale.set(sx || 1, sy || 1, sz || 1); huesos[hb].add(m); return m; };
-  relleno('torso', 0.42, 0, 1.05, 0.02, 1.05, 0.8, 1);                      // cuello (dentro de torso y cabeza)
-  relleno('torso', 0.48, 0, 0.45, 0.12, 1, 1.25, 1);                         // pecho / cintura
-  relleno('torso', 0.2, 0.33, 0.95, -0.02); relleno('torso', 0.2, -0.33, 0.95, -0.02);   // hombros
+  relleno('torso', 0.42, 0, 0.9, -0.03, 1.05, 0.8, 1);                      // cuello (dentro de torso y cabeza)
+  relleno('torso', 0.48, 0, 0.3, 0.07, 1, 1.25, 1);                          // pecho / cintura
+  relleno('torso', 0.2, 0.33, 0.8, -0.07); relleno('torso', 0.2, -0.33, 0.8, -0.07);   // hombros
   relleno('raiz', 0.55, 0, -0.35, 0.05, 1.05, 1.1, 1.05);                   // panza entre las ancas
   // Colita atigrada (el modelo de Roblox no trae): 7 segmentos que se mueven en cadena
   const cola = new THREE.Group(); cola.position.set(0, -0.62, 0.62); cola.rotation.x = 1.05; huesos.raiz.add(cola);
@@ -191,7 +191,7 @@ function cajaHerramientas() {
 // El casco va sobre la cabeza (entre las orejitas) y la herramienta en la mano derecha
 function equipar(g, tipo) {
   const H = g.userData.h;
-  const c = casco(); c.position.set(0, 0.55, -0.02); c.rotation.x = -0.08; H.cabeza.add(c);
+  const c = casco(); c.position.set(0, 0.59, 0.01); c.rotation.x = -0.08; H.cabeza.add(c);
   if (tipo === 'martillo') { const m = martillo(); m.position.set(0, -0.12, -0.06); m.rotation.x = -Math.PI / 2; H.manoD.add(m); g.userData.herr = m; }
   else { const k = cajaHerramientas(); k.position.set(0.0, -0.12, -0.04); k.rotation.y = Math.PI / 2; H.manoD.add(k); g.userData.herr = k; }
   g.userData.tipo = tipo;
