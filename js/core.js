@@ -707,6 +707,7 @@ const G = {
   },
   updatePlayer(dt) {
     const p = this.player; if (!p) return;
+    if (p.guion) { p.guion(dt); return; }          // una cinemática la mueve (p. ej. La caída)
     const mv = this.busy ? { x: 0, y: 0 } : Input.getMove();
     const yaw = this.cam.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
     const wx = rx * mv.x + fx * mv.y, wz = rz * mv.x + fz * mv.y;

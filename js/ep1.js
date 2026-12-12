@@ -132,6 +132,8 @@ const Ep1 = {
       this.lockMeshes.push(m);
     }
     const gift = this.sign('🎁 Cofre del 24', 0, 3, 0, 1.1); this.spin.push({ o: gift, bobY: 3 });
+    // Flecha flotante: aparece al abrir los 3 candados para que sepa a dónde ir
+    this.flecha = G.emojiSprite('⬇️', 1.5); this.flecha.position.set(0, 4.8, 0); this.flecha.visible = false; G.scene.add(this.flecha);
     G.addInteract({
       x: 0, y: 0, z: 0, r: 3.4, icon: '🎁', cls: 'gold',
       get label() { return Save.data.ep1.chestOpened ? 'Ver mi regalo' : 'Abrir cofre'; },
@@ -411,6 +413,7 @@ const Ep1 = {
   STAIRS: { x: -20, z0: 14, z1: 84, h: 35, w: 6 },
   // ¿Escaleras cerradas? Lo que se haya puesto en el Panel Admin de este teléfono manda; si no, config.js
   escalerasBloqueadas() {
+    if (typeof Caida !== "undefined" && Caida.prueba) return Caida.mem.escaleras === "1";   // prueba: nada en localStorage
     let o = null; try { o = localStorage.getItem('aventura_escaleras'); } catch (e) { }
     if (o === '1') return true; if (o === '0') return false;
     return !!(CONFIG.ESCALERAS && CONFIG.ESCALERAS.bloqueadas);
@@ -418,14 +421,16 @@ const Ep1 = {
   buildStairs() {
     if (this.escalerasBloqueadas()) return this.buildStairsRotas();
     const T = this.STAIRS, len = T.z1 - T.z0, yAt = z => (z - T.z0) / len * T.h;
+    // Lo que se ve de las escaleras va en un grupo (la cinemática de La caída lo esconde y pone las suyas)
+    const stG = this.stairsGrp = new THREE.Group(); G.scene.add(stG);
     // Colisión: una rampa lisa (se sube caminando fluido); los escalones son solo decoración
     G.addRamp({ x0: T.x - T.w / 2, x1: T.x + T.w / 2, z0: T.z0, z1: T.z1, y0: 0, y1: T.h });
     for (let i = 0; i < len; i++) {
       const z = T.z0 + i + 0.5, m = box(T.w, 0.5, 1, i % 2 ? 0xffffff : 0xe9dcff);
-      m.position.set(T.x, yAt(z) - 0.3, z); G.scene.add(m);
+      m.position.set(T.x, yAt(z) - 0.3, z); stG.add(m);
       if (i % 5 === 0) [-1, 1].forEach(s => {
-        put(box(0.16, 1.5, 0.16, 0xffffff), T.x + s * (T.w / 2 - 0.1), yAt(z) + 0.6, z, G.scene);
-        put(new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), glow(i % 10 ? 0x22e0ff : 0xff8fd8)), T.x + s * (T.w / 2 - 0.1), yAt(z) + 1.5, z, G.scene);
+        put(box(0.16, 1.5, 0.16, 0xffffff), T.x + s * (T.w / 2 - 0.1), yAt(z) + 0.6, z, stG);
+        put(new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), glow(i % 10 ? 0x22e0ff : 0xff8fd8)), T.x + s * (T.w / 2 - 0.1), yAt(z) + 1.5, z, stG);
       });
     }
     // Descansillo final (oculto dentro de la nube) y paredes invisibles para no caerse por los lados
@@ -443,22 +448,26 @@ const Ep1 = {
     const C = CONFIG.CARTELES_ESCALERA || [];
     C.forEach((txt, i) => {
       const z = T.z0 + (i + 1) * (len - 16) / (C.length + 0.2), s = this.sign(txt, T.x + (i % 2 ? 5.2 : -5.2), yAt(z) + 3.4, z, 1.05);
-      this.spin.push({ o: s, bobY: s.position.y });
+      stG.add(s); this.spin.push({ o: s, bobY: s.position.y });
     });
-    this.sign('🌌 Escaleras al cielo', T.x, 4.6, T.z0 - 1, 1.3); this.sub('Sube hasta cruzar la nube', T.x, 3.5, T.z0 - 1);
-    [0, 1, 2].forEach(i => put(new THREE.Mesh(new THREE.BoxGeometry(1, 0.06, 1), glow(0x22e0ff)), -12.5 - i * 2.2, 0.03, 11.6 + i * 0.7, G.scene));
+    stG.add(this.sign('🌌 Escaleras al cielo', T.x, 4.6, T.z0 - 1, 1.3), this.sub('Sube hasta cruzar la nube', T.x, 3.5, T.z0 - 1));
+    [0, 1, 2].forEach(i => put(new THREE.Mesh(new THREE.BoxGeometry(1, 0.06, 1), glow(0x22e0ff)), -12.5 - i * 2.2, 0.03, 11.6 + i * 0.7, stG));
     this.skyGo = false;
   },
 
   // Escaleras cerradas: escalones grises, rotos y caídos, faroles apagados, tablas clavadas y "Fuera de servicio"
   buildStairsRotas() {
-    const T = this.STAIRS, len = T.z1 - T.z0, yAt = z => (z - T.z0) / len * T.h, S = G.scene, E = CONFIG.ESCALERAS || {};
+    const T = this.STAIRS, len = T.z1 - T.z0, yAt = z => (z - T.z0) / len * T.h, E = CONFIG.ESCALERAS || {};
+    const S = this.stairsGrp = new THREE.Group(); G.scene.add(S);
+    // Después de La caída quedan peor: un hueco enorme donde cayó ella y escombros abajo
+    const peor = typeof Caida !== "undefined" && Caida.vista(), H = peor ? Caida.HUECO : null;
     let seed = 31; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     // Nadie pasa: un bloque invisible ocupa todo el largo de las escaleras
     G.addBox(T.x, 30, (T.z0 + T.z1) / 2, T.w + 0.6, 64, len, 0, { material: new THREE.MeshBasicMaterial({ visible: false }) });
     for (let i = 0; i < len; i++) {
       const z = T.z0 + i + 0.5, r = rnd();
       if (r < 0.16 || (i > 8 && i % 9 === 4)) continue;                      // escalón que falta
+      if (H && z > H[0] && z < H[1]) continue;                                 // el hueco de La caída
       const roto = r < 0.42, m = box(roto ? T.w * rand(0.45, 0.8) : T.w, 0.5, 1, i % 2 ? 0x8d8b98 : 0x777584);
       m.position.set(T.x + (roto ? (rnd() - 0.5) * 2.2 : 0), yAt(z) - 0.3 - (roto ? rnd() * 0.5 : 0), z);
       if (roto) { m.rotation.z = (rnd() - 0.5) * 0.5; m.rotation.x = (rnd() - 0.5) * 0.3; }
@@ -478,7 +487,7 @@ const Ep1 = {
     const gris = mat(0x8c90a0, { emissive: 0x1e2030 });
     for (let i = 0; i < 40; i++) {
       const m = new THREE.Mesh(new THREE.SphereGeometry(3 + rnd() * 3.4, 10, 8), gris);
-      m.position.set(T.x + (rnd() - 0.5) * 26, T.h - 6 + rnd() * 12, T.z1 - 14 + rnd() * 24); m.scale.y = 0.7; S.add(m);
+      m.position.set(T.x + (rnd() - 0.5) * 26, T.h - 6 + rnd() * 12, T.z1 - 14 + rnd() * 24); m.scale.y = 0.7; G.scene.add(m);
     }
     // Tablas clavadas en cruz en la entrada, entre dos postes
     const z0 = T.z0 - 0.4, mad = [0x9a6a3a, 0x8b5a2b, 0xa8784a, 0x7a4a21];
@@ -502,7 +511,8 @@ const Ep1 = {
     x.fillText('FUERA DE', 256, 100); x.fillText('SERVICIO', 256, 162);
     const cartel = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.6), new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide }));
     cartel.position.set(T.x, 1.7, z0 - 0.35); cartel.rotation.set(0, Math.PI, -0.08); S.add(cartel); this.cartelRoto = cartel;
-    this.sign(E.letrero || '🚧 FUERA DE SERVICIO', T.x, 4.6, T.z0 - 1, 1.3); this.sub(E.sub || 'Las escaleras están cerradas por ahora 🔒', T.x, 3.6, T.z0 - 1);
+    S.add(this.sign(E.letrero || '🚧 FUERA DE SERVICIO', T.x, 4.6, T.z0 - 1, 1.3), this.sub(E.sub || 'Las escaleras están cerradas por ahora 🔒', T.x, 3.6, T.z0 - 1));
+    if (peor) Caida.escombros(S, T, yAt);
     put(new THREE.Mesh(new THREE.BoxGeometry(T.w, 0.04, 2.5), mat(0x3a3844)), T.x, 0.02, T.z0 - 2.2, S);
     G.addInteract({ x: T.x, y: 0, z: T.z0 - 2.2, r: 3, icon: '🚧', label: 'Fuera de servicio', cls: 'dark', fn: () => { Sfx.error(); UI.toast(E.aviso || '🚧 Las escaleras están en reparación', 2600); } });
     this.skyGo = true;      // nunca lleva al cielo mientras estén cerradas
@@ -515,6 +525,7 @@ const Ep1 = {
     Pastel.update(dt, t);
     this.tramps.forEach(c => { if (c.squish > 0) { c.squish = Math.max(0, c.squish - dt * 4); c.mesh.scale.y = 1 - Math.sin(c.squish * Math.PI) * 0.5; } });
     this.lid.rotation.x = lerp(this.lid.rotation.x, this.lidOpen ? -1.9 : 0, Math.min(1, dt * 4));
+    if (this.flecha) { this.flecha.visible = S.locks.every(Boolean) && !S.chestOpened && !this.lidOpen; this.flecha.position.y = 4.6 + Math.abs(Math.sin(t * 3)) * 0.55; }
     this.rings.forEach((r, i) => { r.rotation.x = t * (0.7 + i * 0.4); r.rotation.y = t * (0.5 + i * 0.3); });
     this.orb.position.y = this.ISL.oracle.y + 2.3 + Math.sin(t * 1.5) * 0.15;
     if (S.chestOpened) this.portalDisc.material.color.setHSL((t * 0.15) % 1, 0.9, 0.6);
@@ -1013,6 +1024,6 @@ const Chest = {
     const S = Save.data.ep1; S.chestOpened = true; Save.commit();
     UI.hide('ov-chest'); Ep1.refresh(); Correo.cofre();
     // Justo después le llega el "correo" de la Carta de Adviento; al cerrarlo sigue el reloj del 31
-    UI.fade(() => { Ep1.buildSafe(); G.teleport(0, 0.3, 11); Adviento.refrescar(); Adviento.abrir(() => Ep1.showCountdown()); });
+    UI.fade(() => { Ep1.buildSafe(); G.teleport(0, 0.3, 11); Adviento.refrescar(); Adviento.abrir(() => Caida.despuesDelCofre()); });
   }
 };

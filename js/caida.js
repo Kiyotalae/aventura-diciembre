@@ -1,0 +1,410 @@
+'use strict';
+/* =====================================================================
+   🎬 LA CAÍDA: cinemática después del Cofre del 24
+   Parte 1: la cámara le enseña el Portal del 31, ella camina sola hacia él
+            y antes de llegar el suelo tiembla, se agrieta y se parte.
+   Parte 2: cae (tercera persona, tomas de cine: de lado, desde abajo y en
+            cámara lenta), revienta las Escaleras al cielo y una toma amplia
+            enseña el desastre con ella tirada entre los escombros.
+   (Las Partes 3 y 4 —despertar, gatos rugby y helicóptero— van después.)
+   · Igual que el despertar: GSAP para la línea de tiempo y G.cam.override
+     para la cámara. Mientras dura: G.busy, sin HUD y botón "Saltar".
+   · Sale una sola vez (localStorage). Al final las escaleras quedan rotas
+     y bloqueadas (aventura_escaleras = '1'), peor que antes.
+   · Modo prueba: index.html?prueba=caida → entra con los 3 candados abiertos,
+     sin guardar nada y sin mandar correos.
+   ===================================================================== */
+const Caida = {
+  CLAVE: 'aventura_caida_vista',
+  HUECO: [27, 55],              // tramo de las escaleras (en z) que ella destroza
+  ACTIVA_EN_JUEGO: false,       // se conecta al cofre del juego real cuando esté aprobada completa
+  activa: false, prueba: false,
+  mem: { escaleras: '0', vista: false },
+
+  vista() { if (this.prueba) return this.mem.vista; try { return localStorage.getItem(this.CLAVE) === '1'; } catch (e) { return false; } },
+  marcar() {
+    if (this.prueba) { this.mem.vista = true; this.mem.escaleras = '1'; return; }
+    try { localStorage.setItem(this.CLAVE, '1'); localStorage.setItem('aventura_escaleras', '1'); } catch (e) { }
+  },
+
+  /* ------------------------------------------------------ modo prueba */
+  esPrueba() { return /[?&]prueba=caida\b/.test(location.search); },
+  prepararPrueba() {
+    this.prueba = true;
+    // Nada sale de aquí: ni correos ni guardado (su progreso real no se toca)
+    window.notificarPorCorreo = async () => false;
+    Correo.enviar = async () => true; Correo.oraculo = async () => true; Correo.cofre = () => { };
+    Save.data = Save.defaults(); Save.data.ep1.locks = [true, true, true];
+    Save.commit = () => true;
+    const t = $('#start-title'), s = $('#start-sub'), b = $('#btn-start');
+    if (t) t.textContent = '🎬 Prueba: La caída'; if (s) s.textContent = 'Los 3 candados ya están abiertos: ve al cofre 🎁';
+    if (b) b.textContent = '▶ Empezar prueba';
+  },
+
+  // Al cerrar la Carta de Adviento que sale después del cofre
+  despuesDelCofre() {
+    if ((this.prueba || this.ACTIVA_EN_JUEGO) && !this.vista() && window.gsap) this.iniciar();
+    else Ep1.showCountdown();
+  },
+  // Botón del Panel Admin: se ve las veces que se quiera
+  desdeAdmin() {
+    if (!window.gsap) { UI.toast('No cargó GSAP'); return; }
+    if (this.activa) return;
+    if (G.modeName !== 'lobby' || !G.player) { G.go('lobby'); setTimeout(() => this.iniciar(), 650); }
+    else { if (Ep1.cdTimer || G.cam.override) Ep1.hideCountdown(); UI.fade(() => this.iniciar()); }
+  },
+
+  /* ------------------------------------------------------- arranque */
+  iniciar() {
+    const p = G.player;
+    if (!p || this.activa || !window.gsap || G.modeName !== 'lobby') return;
+    if (Ep1.cdTimer || G.cam.override) Ep1.hideCountdown();
+    this.activa = true; G.busy = true; Input.reset();
+    UI.hideAll();
+    document.body.classList.add('cinematica');
+    const ov = $('#caida'); ov.classList.add('on'); requestAnimationFrame(() => ov.classList.add('cine'));
+    Ep1.buildSafe();                                // por si se ve desde el admin antes de abrir el cofre
+    Ep1.lidOpen = true;
+
+    this.grp = new THREE.Group(); G.scene.add(this.grp);
+    this.piezas = []; this.polvo = []; this.ts = 1; this.fase = 1; this.sonT = 0;
+    this.pos = new V3(0, 0, 3.5); this.yaw = 0; this.anda = false; this.aire = false; this.tirada = 0;
+    this.S = { shake: 0, grieta: 0, flash: 0, a: 0, ty: 0 };
+    this.armarPiso(); this.armarEscaleras();
+
+    // Ella la mueve el guion (no la física) y la cámara la mueve cada toma
+    p.guion = dt => this.paso(dt);
+    this.toma = this.tomas.portal;
+    G.cam.override = cam => this.camara(cam);
+    this.linea();
+    $('#caida-saltar').onclick = e => { e.stopPropagation(); Sfx.click(); this.saltar(); };
+  },
+
+  /* ----------------------------------------------- piezas de la escena */
+  // Grietas y pedazos del piso del lobby, entre el cofre y el portal
+  B: { x: 0, z: 8.6 },
+  armarPiso() {
+    const B = this.B, g = this.grp;
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    this.grietas = [];
+    const gm = glow(0x2a1830);
+    for (let i = 0; i < 14; i++) {
+      const a = i / 14 * Math.PI * 2 + rnd() * 0.4, L = 1.4 + rnd() * 2.2, ramas = [];
+      const c = new THREE.Group(); c.position.set(B.x, 0.075, B.z); c.rotation.y = a; g.add(c);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.07 + rnd() * 0.05, 0.02, L), gm); m.position.z = L / 2; c.add(m);
+      // Ramitas que salen de cada grieta
+      for (let k = 0; k < 2; k++) {
+        const r = new THREE.Group(); r.position.z = L * (0.35 + rnd() * 0.5); r.rotation.y = (rnd() - 0.5) * 1.6; c.add(r);
+        const l = 0.4 + rnd() * 0.8, rm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.02, l), gm); rm.position.z = l / 2; r.add(rm); ramas.push(r);
+      }
+      c.scale.z = 0.001; this.grietas.push({ c, ramas, d: rnd() * 0.35 });
+    }
+    // Hoyo negro (se ve cuando caen los pedazos) y los pedazos de baldosa que se desprenden
+    this.hoyo = new THREE.Mesh(new THREE.CircleGeometry(2.4, 28), glow(0x07040c)); this.hoyo.rotation.x = -Math.PI / 2;
+    this.hoyo.position.set(B.x, 0.068, B.z); this.hoyo.visible = false; g.add(this.hoyo);
+    this.trozos = [];
+    const cols = [0xe9d6e6, 0xd6cad8, 0xf2dbe8, 0xdcd0e6];
+    for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) {
+      const x = i * 0.95 + (rnd() - 0.5) * 0.2, z = k * 0.95 + (rnd() - 0.5) * 0.2;
+      if (Math.hypot(x, z) > 2.35) continue;
+      const m = box(0.92, 0.4, 0.92, cols[(i + k + 4) % 4]); m.position.set(B.x + x, -0.115, B.z + z);
+      m.rotation.y = (rnd() - 0.5) * 0.3; m.visible = false; g.add(m); this.trozos.push(m);
+    }
+  },
+  // Escaleras intactas propias (escalones sueltos que se pueden romper); las del lobby se esconden
+  armarEscaleras() {
+    const T = Ep1.STAIRS, len = T.z1 - T.z0, yAt = this.yAt = z => (z - T.z0) / len * T.h;
+    if (Ep1.stairsGrp) Ep1.stairsGrp.visible = false;
+    const g = this.esc = new THREE.Group(); this.grp.add(g);
+    this.escalones = [];
+    for (let i = 0; i < len; i++) {
+      const z = T.z0 + i + 0.5, m = box(T.w, 0.5, 1, i % 2 ? 0xffffff : 0xe9dcff);
+      m.position.set(T.x, yAt(z) - 0.3, z); g.add(m);
+      const e = { m, z, extra: [] };
+      if (i % 5 === 0) [-1, 1].forEach(s => {
+        e.extra.push(put(box(0.16, 1.5, 0.16, 0xffffff), T.x + s * (T.w / 2 - 0.1), yAt(z) + 0.6, z, g));
+        e.extra.push(put(new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), glow(i % 10 ? 0x22e0ff : 0xff8fd8)), T.x + s * (T.w / 2 - 0.1), yAt(z) + 1.5, z, g));
+      });
+      this.escalones.push(e);
+    }
+  },
+  // Escombros que se quedan para siempre (los llama Ep1.buildStairsRotas cuando ya pasó La caída)
+  escombros(S, T, yAt) {
+    let seed = 91; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const H = this.HUECO, cols = [0x8d8b98, 0x777584, 0x6c6a78, 0x9a98a6];
+    // Montón de escalones partidos en el pasto, debajo del hueco
+    for (let i = 0; i < 46; i++) {
+      const w = 0.8 + rnd() * 2.6, m = box(w, 0.45, 0.7 + rnd() * 0.5, cols[i % 4]);
+      const z = H[0] + rnd() * (H[1] - H[0]), x = T.x + (rnd() - 0.5) * (6 + (rnd() < 0.3 ? 10 : 0));
+      const parado = rnd() < 0.22;
+      m.position.set(x, parado ? 0.45 + rnd() * 0.4 : 0.22 + (rnd() < 0.3 ? 0.42 : 0), z);
+      m.rotation.set(parado ? 0.6 + rnd() * 0.7 : (rnd() - 0.5) * 0.5, rnd() * 3.2, (rnd() - 0.5) * 0.7); S.add(m);
+    }
+    // Postes tirados y focos rotos
+    for (let i = 0; i < 9; i++) {
+      const pz = H[0] + rnd() * (H[1] - H[0]), px = T.x + (rnd() - 0.5) * 9;
+      const po = put(box(0.16, 1.5, 0.16, 0x5a5866), px, 0.1, pz, S); po.rotation.set(Math.PI / 2, rnd() * 3, 0);
+      put(new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), mat(0x3c3b46)), px + (rnd() - 0.5) * 2, 0.18, pz + (rnd() - 0.5) * 2, S);
+    }
+    // Escalones que cuelgan rotos en las dos orillas del hueco
+    [[H[0] - 0.5, -1], [H[1] + 0.5, 1]].forEach(([z, s]) => {
+      for (let k = 0; k < 2; k++) {
+        const m = box(T.w * (0.5 + rnd() * 0.3), 0.5, 1, 0x7d7b8a); m.position.set(T.x + (rnd() - 0.5) * 2, yAt(z) - 0.6 - k * 0.9, z + s * k * 0.5);
+        m.rotation.set(s * (0.5 + rnd() * 0.5), (rnd() - 0.5) * 0.4, (rnd() - 0.5) * 0.6); S.add(m);
+      }
+    });
+    // Marca de tierra donde cayó ella
+    const marca = new THREE.Mesh(new THREE.CircleGeometry(4.5, 24), mat(0x6b5a48)); marca.rotation.x = -Math.PI / 2;
+    marca.position.set(T.x, 0.012, (H[0] + H[1]) / 2); marca.scale.set(1, 1.5, 1); S.add(marca);
+  },
+
+  /* --------------------------------------------------- línea de tiempo */
+  linea() {
+    const S = this.S, B = this.B, T = Ep1.STAIRS, X = { y: 0 };
+    const tl = this.tl = gsap.timeline({ onComplete: () => this.terminar() });
+    const cae = { y: 80 }, zImp = 41, yImp = this.yAt(zImp) + 0.25;
+
+    // ---------- PARTE 1: el portal y el piso que se rompe
+    tl.call(() => { Sfx.gen(); }, null, 0.3);
+    tl.to(S, { a: 1, duration: 3.2, ease: 'sine.inOut' }, 0);                       // toma del portal (se acerca)
+    tl.call(() => { this.toma = this.tomas.lado; S.a = 0; this.anda = true; }, null, 3.2);
+    tl.to(this.pos, { z: B.z, duration: 3.0, ease: 'none' }, 3.2);                 // camina sola hacia el portal
+    tl.call(() => { this.anda = false; this.toma = this.tomas.temblor; this.temblando = true; }, null, 6.2);
+    tl.to(S, { shake: 0.12, duration: 0.8, ease: 'power1.in' }, 6.2);
+    tl.to(S, { grieta: 1, duration: 1.9, ease: 'power2.out' }, 6.5);
+    tl.to(S, { shake: 0.3, duration: 0.3 }, 8.2);
+    tl.call(() => this.levantarTrozos(), null, 8.2);
+    tl.call(() => { this.romperPiso(); this.toma = this.tomas.hoyo; Sfx.yelp(); Sfx.down(); }, null, 8.55);
+    tl.to(this.pos, { y: -5, duration: 0.6, ease: 'power2.in' }, 8.6);
+    tl.to(S, { flash: 1, duration: 0.25, ease: 'power1.in' }, 9.15);
+
+    // ---------- PARTE 2: la caída
+    const t0 = 9.4;
+    tl.call(() => {
+      this.temblando = false; S.shake = 0; this.fase = 2; this.grietas.forEach(g => g.c.visible = false); this.hoyo.visible = false;
+      this.pos.set(T.x, cae.y, zImp); this.yaw = Math.PI * 0.5; this.aire = true; this.toma = this.tomas.caidaLado; this.viento = true;
+    }, null, t0);
+    tl.to(S, { flash: 0, duration: 0.6, ease: 'power1.out' }, t0 + 0.05);
+    tl.to(cae, { y: 48, duration: 2.4, ease: 'power1.in', onUpdate: () => { this.pos.y = cae.y; } }, t0);
+    tl.call(() => { this.toma = this.tomas.desdeAbajo; Sfx.whoosh(); }, null, t0 + 2.4);
+    tl.to(cae, { y: 24, duration: 1.8, ease: 'none', onUpdate: () => { this.pos.y = cae.y; } }, t0 + 2.4);
+    // Cámara lenta justo antes de chocar
+    tl.call(() => { this.toma = this.tomas.lenta; S.a = 0; this.viento = false; this.lento(); }, null, t0 + 4.2);
+    tl.to(S, { a: 1, duration: 2.8, ease: 'sine.inOut' }, t0 + 4.2);
+    tl.to(cae, { y: yImp, duration: 2.8, ease: 'none', onUpdate: () => { this.pos.y = cae.y; } }, t0 + 4.2);
+    // ¡Impacto! Revienta las escaleras y sigue de largo hasta el pasto
+    tl.call(() => { this.impacto(zImp); this.toma = this.tomas.impacto; S.shake = 0.7; }, null, t0 + 7.0);
+    tl.to(S, { shake: 0.08, duration: 2.6, ease: 'power2.out' }, t0 + 7.05);
+    tl.to(cae, { y: 0.22, duration: 1.25, ease: 'power2.in', onUpdate: () => { this.pos.y = cae.y; } }, t0 + 7.0);
+    tl.call(() => { this.aterriza(); S.shake = 0.45; }, null, t0 + 8.25);
+    tl.to(S, { shake: 0, duration: 1.6, ease: 'power2.out' }, t0 + 8.3);
+    // Toma amplia del desastre
+    tl.call(() => { this.toma = this.tomas.amplia; S.a = 0; }, null, t0 + 9.2);
+    tl.to(S, { a: 1, duration: 5.2, ease: 'sine.inOut' }, t0 + 9.2);
+    tl.to(X, { y: 1, duration: 0.01 }, t0 + 14.6);                                  // pausa final
+  },
+
+  /* ----------------------------------------------------------- tomas */
+  // Cada toma recibe la cámara, la posición de ella (pos) y el estado S
+  tomas: {
+    portal(cam, P, S) {
+      // Detrás de ella, abajito, viendo el portal; se acerca despacio
+      cam.position.set(lerp(-2.4, -1.1, S.a), lerp(1.5, 2.3, S.a), lerp(0.6, 2.0, S.a));
+      cam.lookAt(0, lerp(2.8, 3.1, S.a), 17);
+    },
+    lado(cam, P) { cam.position.set(P.x + 5.6, P.y + 1.8, P.z - 1.2); cam.lookAt(P.x, P.y + 1.1, P.z + 0.6); },
+    temblor(cam, P) { cam.position.set(P.x + 2.9, P.y + 1.15, P.z + 3.4); cam.lookAt(P.x, P.y + 0.55, P.z - 0.2); },
+    hoyo(cam) { const B = Caida.B; cam.position.set(B.x + 1.8, 7.2, B.z - 2.6); cam.lookAt(B.x, -1, B.z); },
+    caidaLado(cam, P) { cam.position.set(P.x + 6, P.y + 1, P.z + 2); cam.lookAt(P.x, P.y + 0.6, P.z); },
+    desdeAbajo(cam, P) { cam.position.set(P.x + 7, P.y - 7, P.z + 3.5); cam.lookAt(P.x, P.y + 0.8, P.z); },
+    lenta(cam, P, S) {
+      const a = lerp(0.35, 1.35, S.a), r = 5.2;
+      cam.position.set(P.x + Math.cos(a) * r, P.y - 0.4, P.z + Math.sin(a) * r); cam.lookAt(P.x, P.y + 0.7, P.z);
+    },
+    impacto(cam, P) { cam.position.set(-6.5, 9.5, 32); cam.lookAt(-20, Math.max(3, P.y + 1), 41); },
+    amplia(cam, P, S) {
+      cam.position.set(lerp(-1, 2.5, S.a), lerp(19, 23, S.a), lerp(22, 19, S.a));
+      cam.lookAt(-20, lerp(6, 4, S.a), 41);
+    },
+    // Al final: de arriba del lobby baja a la tercera persona de siempre
+    regreso(cam, P, S) {
+      const c = G.cam, ty = P.y + (c.head || 1.5), cq = Math.cos(c.pitch), D = c.dist * (c.zoom || 1);
+      const tp = new V3(P.x + Math.sin(c.yaw) * cq * D, ty + Math.sin(c.pitch) * D, P.z + Math.cos(c.yaw) * cq * D);
+      const alto = new V3(P.x + 3, 15, P.z - 12);
+      cam.position.lerpVectors(alto, tp, S.a);
+      const m1 = new V3(0, 1, 0), m2 = new V3(P.x, ty, P.z); cam.lookAt(m1.lerp(m2, S.a));
+    }
+  },
+  camara(cam) {
+    const S = this.S;
+    this.toma(cam, this.pos, S);
+    if (S.shake > 0.001) { const k = S.shake; cam.position.x += (Math.random() - 0.5) * k; cam.position.y += (Math.random() - 0.5) * k; cam.position.z += (Math.random() - 0.5) * k; }
+    $('#caida-flash').style.opacity = S.flash.toFixed(3);
+  },
+
+  /* ------------------------------------------------- cada cuadro (dt) */
+  paso(dt) {
+    const p = G.player, g = p.group, S = this.S, d = dt * this.ts, t = G.time;
+    p.pos.copy(this.pos); p.vel.set(0, 0, 0); p.yaw = this.yaw;
+    g.position.copy(this.pos); g.rotation.set(0, this.yaw, 0);
+    G.shadow.visible = this.fase === 1 && this.pos.y > -0.2; if (G.shadow.visible) { G.shadow.position.set(this.pos.x, 0.04, this.pos.z); G.shadow.scale.setScalar(1); }
+    if (this.tirada) {
+      // Tirada boca arriba entre los escombros
+      g.rotation.set(-Math.PI / 2 * this.tirada, this.yaw, 0.15 * this.tirada); g.position.y += 0.25 * this.tirada;
+    } else if (this.aire) {
+      animAvatar(g, d, false, true);
+      g.rotation.set(Math.sin(t * 1.3) * 0.35, this.yaw + Math.sin(t * 0.7) * 0.4, Math.sin(t * 1.1) * 0.3);
+    } else {
+      animAvatar(g, d, this.anda, false, 8);
+      if (this.temblando) g.rotation.z = Math.sin(t * 19) * 0.05 * (1 + S.shake * 3);
+    }
+    // Las mascotas que la siguen se esconden mientras cae (si no, la seguirían por el aire)
+    if (this.fase >= 2) {
+      if (Ep1.follower) Ep1.follower.grp.visible = false;
+      if (typeof Apolo !== 'undefined' && Apolo.f) Apolo.f.g.visible = false;
+    }
+    // Grietas que crecen
+    if (S.grieta > 0 && this.grietas[0].c.visible) this.grietas.forEach(q => {
+      const k = clamp((S.grieta - q.d) / (1 - q.d), 0, 1);
+      q.c.scale.z = Math.max(0.001, k); q.ramas.forEach(r => { r.scale.z = Math.max(0.001, clamp(k * 1.6 - 0.6, 0, 1)); });
+    });
+    // Sonidos que se repiten: retumbe del temblor y viento al caer
+    this.sonT -= dt;
+    if (this.sonT <= 0) {
+      if (this.temblando) { this.sonT = 0.22; Sfx.noise(0.35, 0.18 + S.shake * 0.5, 0, 110, 'lowpass'); }
+      else if (this.viento) { this.sonT = 0.3; Sfx.noise(0.45, 0.1, 0, 650, 'bandpass'); }
+      else this.sonT = 0.1;
+    }
+    this.fisica(d);
+  },
+  // Pedazos con gravedad que rebotan en el pasto; el polvo crece y se desvanece
+  fisica(d) {
+    for (let i = this.piezas.length - 1; i >= 0; i--) {
+      const q = this.piezas[i]; if (q.duerme) continue;
+      if (q.espera > 0) { q.espera -= d; if (q.espera > 0) continue; if (q.alSoltar) q.alSoltar(); }
+      q.v.y -= 24 * d; q.o.position.addScaledVector(q.v, d);
+      q.o.rotation.x += q.w.x * d; q.o.rotation.y += q.w.y * d; q.o.rotation.z += q.w.z * d;
+      if (q.libre) { if (q.o.position.y < -8) { q.o.visible = false; q.duerme = true; } continue; }
+      if (q.o.position.y < q.h) {
+        q.o.position.y = q.h;
+        if (q.v.y < -6 && Math.random() < 0.5) this.nube(q.o.position, 0.7, 1);
+        q.v.y *= -0.28; q.v.x *= 0.55; q.v.z *= 0.55; q.w.multiplyScalar(0.5);
+        if (Math.abs(q.v.y) < 1.2) { q.v.y = 0; if (q.v.lengthSq() < 0.3) q.duerme = true; }
+      }
+    }
+    for (let i = this.polvo.length - 1; i >= 0; i--) {
+      const q = this.polvo[i]; q.vida -= d;
+      q.o.position.addScaledVector(q.v, d); q.v.multiplyScalar(Math.pow(0.4, d));
+      const k = 1 - q.vida / q.max; q.o.scale.setScalar(q.r * (0.5 + k * 1.6));
+      q.o.material.opacity = q.alfa * Math.sin(Math.min(1, k * 1.4) * Math.PI) ;
+      if (q.vida <= 0) { this.grp.remove(q.o); q.o.material.dispose(); this.polvo.splice(i, 1); }
+    }
+  },
+  pieza(o, v, w, o2) {
+    const q = Object.assign({ o, v, w, h: 0.25, espera: 0 }, o2 || {});
+    this.piezas.push(q); return q;
+  },
+  texPolvo() {
+    if (this._tp) return this._tp;
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+    const gr = x.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t._keep = true; return this._tp = t;
+  },
+  nube(pos, r, n, col) {
+    for (let i = 0; i < (n || 4); i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texPolvo(), color: col || 0xcfc6c0, transparent: true, depthWrite: false, opacity: 0 }));
+      s.position.set(pos.x + rand(-0.6, 0.6) * r, pos.y + rand(0, 0.5) * r, pos.z + rand(-0.6, 0.6) * r); this.grp.add(s);
+      const max = rand(1.4, 2.6);
+      this.polvo.push({ o: s, v: new V3(rand(-1.5, 1.5) * r, rand(0.3, 1.4) * r, rand(-1.5, 1.5) * r), vida: max, max, r: r * rand(2, 3.4), alfa: rand(0.55, 0.85) });
+    }
+  },
+
+  /* ------------------------------------------------------ momentos */
+  levantarTrozos() {
+    // Las baldosas se sueltan: brincan un poquito y se ladean
+    Sfx.hit();
+    this.trozos.forEach((m, i) => {
+      m.visible = true;
+      gsap.to(m.position, { y: -0.115 + 0.12 + Math.random() * 0.12, duration: 0.18, ease: 'power2.out' });
+      gsap.to(m.rotation, { x: (Math.random() - 0.5) * 0.4, z: (Math.random() - 0.5) * 0.4, duration: 0.25 });
+    });
+    this.nube(new V3(this.B.x, 0.1, this.B.z), 0.9, 6, 0xf0dde8);
+  },
+  romperPiso() {
+    Sfx.hit(); Sfx.noise(0.9, 0.5, 0, 180, 'lowpass');
+    this.hoyo.visible = true;
+    this.trozos.forEach(m => this.pieza(m, new V3(rand(-0.6, 0.6), rand(-1, 1.5), rand(-0.6, 0.6)), new V3(rand(-4, 4), rand(-2, 2), rand(-4, 4)), { libre: true, espera: Math.random() * 0.15 }));
+    this.nube(new V3(this.B.x, 0.2, this.B.z), 1.1, 8, 0xf0dde8);
+  },
+  lento() {
+    // Cámara lenta: un "whoosh" grave y estirado
+    Sfx.tone(160, 2.6, 'sine', 0.14, 0, null, 60); Sfx.noise(2.6, 0.06, 0, 300, 'lowpass');
+  },
+  impacto(zImp) {
+    const T = Ep1.STAIRS, H = this.HUECO;
+    Sfx.hit(); Sfx.noise(1.6, 0.75, 0, 160, 'lowpass'); Sfx.tone(70, 1, 'sawtooth', 0.3, 0, null, 28);
+    setTimeout(() => { Sfx.hit(); Sfx.noise(1.2, 0.5, 0, 260, 'lowpass'); }, 260);
+    this.escalones.forEach(e => {
+      if (e.z < H[0] || e.z > H[1]) return;
+      const dz = e.z - zImp, cerca = Math.abs(dz) < 6, k = cerca ? 1 : 0.35;
+      // Los de cerca salen volando; los demás se desmoronan en cadena hacia los lados
+      const espera = cerca ? 0 : (Math.abs(dz) - 6) * 0.09 + Math.random() * 0.08;
+      const lado = Math.sign(dz) || 1;
+      const vol = (o, h) => this.pieza(o,
+        new V3(rand(-7, 7) * k, (cerca ? rand(5, 13) : rand(0, 2)), lado * rand(1, 6) * k + (cerca ? rand(-3, 3) : 0)),
+        new V3(rand(-6, 6), rand(-4, 4), rand(-6, 6)).multiplyScalar(cerca ? 1 : 0.5), { h, espera });
+      // El escalón se parte en 2 o 3 pedazos
+      const n = cerca ? 3 : 2, w = T.w / n, base = e.m;
+      base.visible = false;
+      for (let i = 0; i < n; i++) {
+        const tr = box(w * rand(0.85, 1), 0.5, rand(0.7, 1), base.material.color.getHex());
+        tr.position.set(T.x - T.w / 2 + w * (i + 0.5), base.position.y, e.z); this.esc.add(tr);
+        const q = vol(tr, 0.25); if (i === 0 && !cerca) q.alSoltar = () => { if (Math.random() < 0.4) Sfx.noise(0.3, 0.12, 0, 300, 'lowpass'); };
+      }
+      e.extra.forEach(o => vol(o, 0.12));
+    });
+    const P = new V3(T.x, this.yAt(zImp), zImp);
+    this.nube(P, 2.2, 16, 0xe8e2ee);
+    for (let i = 0; i < 4; i++) setTimeout(() => this.activa && this.nube(new V3(T.x + rand(-3, 3), 0.4, zImp + rand(-10, 10)), 1.6, 6), 500 + i * 350);
+    G.sparks(P.clone(), 0xffffff, 30, 9);
+  },
+  aterriza() {
+    this.aire = false; this.tirada = 1;
+    Sfx.hit(); Sfx.noise(0.8, 0.5, 0, 140, 'lowpass');
+    this.nube(new V3(this.pos.x, 0.2, this.pos.z), 1.6, 12);
+  },
+
+  /* ----------------------------------------------------------- final */
+  saltar() {
+    if (!this.activa || this.cerrando) return;
+    if (this.tl) { this.tl.kill(); this.tl = null; }
+    this.terminar();
+  },
+  terminar() {
+    if (!this.activa || this.cerrando) return;
+    this.cerrando = true; this.tl = null;
+    UI.fade(() => {
+      // Queda como al final para siempre: escaleras rotas (peor) y bloqueadas; ella en el lobby
+      this.marcar();
+      const p0 = G.player; if (p0) p0.guion = null;
+      G.setMode('lobby', {});
+      const p = G.player;
+      G.teleport(0, 0.2, 4.5); p.yaw = Math.PI; G.cam.yaw = 0; G.cam.pitch = 0.38;
+      G.busy = true; Input.reset();
+      $('#caida-flash').style.opacity = '0';
+      // La cámara baja suave a la tercera persona y se devuelven los controles
+      this.pos = p.pos; this.S = { a: 0, shake: 0, flash: 0 }; this.toma = this.tomas.regreso;
+      G.cam.override = cam => this.toma(cam, p.pos, this.S);
+      gsap.to(this.S, { a: 1, duration: 2.4, ease: 'power2.inOut', onComplete: () => this.soltar() });
+    });
+  },
+  soltar() {
+    const c = G.cam, p = G.player;
+    c.override = null; if (p) c.ty = p.pos.y + (c.head || 1.5);
+    const ov = $('#caida'); ov.classList.remove('cine'); setTimeout(() => ov.classList.remove('on'), 700);
+    document.body.classList.remove('cinematica');
+    this.activa = false; this.cerrando = false; this.piezas = []; this.polvo = [];
+    Input.reset(); G.busy = false;
+    if (this.prueba) UI.toast('🎬 Fin de la Parte 1 y 2 · Panel Admin para verla otra vez', 3600);
+  }
+};

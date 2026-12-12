@@ -77,7 +77,8 @@ const Admin = {
       const cod = String((CONFIG.ESCALERAS || {}).codigo || '313131');
       if ($('#admin-codigo').value.trim() !== cod) { Sfx.error(); $('#admin-esc').textContent = '❌ Código incorrecto'; return; }
       const bloq = !Ep1.escalerasBloqueadas();
-      try { localStorage.setItem('aventura_escaleras', bloq ? '1' : '0'); } catch (e) { }
+      if (Caida.prueba) Caida.mem.escaleras = bloq ? '1' : '0';
+      else try { localStorage.setItem('aventura_escaleras', bloq ? '1' : '0'); } catch (e) { }
       $('#admin-codigo').value = ''; Sfx.unlock(); this.estado(); this.rehacerLobby();
       UI.toast(bloq ? '🔒 Escaleras bloqueadas' : '🔓 Escaleras abiertas', 1800);
     }
@@ -96,6 +97,7 @@ const Admin = {
       A.refrescar();
       $('#admin-adv').textContent = (A.diaPrueba == null ? 'Fecha real (hoy: ' + A.hoy() + ')' : 'Día de prueba: ' + A.diaPrueba + ' de diciembre') + ' · modo: ' + (A.S.modo || 'sin elegir');
     }
+    else if (cmd === 'caida') { this.close(); UI.hide('ov-start'); Sfx.init(); Caida.desdeAdmin(); }
     else if (cmd === 'close') this.close();
   }
 };
@@ -130,6 +132,7 @@ const Main = {
     if (!window.THREE) return;
     Save.load();
     $('#start-title').textContent = CONFIG.TITULO; $('#start-sub').textContent = CONFIG.SUBTITULO; document.title = '🎁 ' + CONFIG.TITULO;
+    if (Caida.esPrueba()) Caida.prepararPrueba();          // index.html?prueba=caida
     G.init(); Input.init(); Paint.init(); Admin.init(); Visor.init(); Adviento.init();
     // Pide al navegador que no borre su progreso aunque le falte espacio
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
@@ -148,7 +151,11 @@ const Main = {
     if (CONFIG.MILA && CONFIG.MILA.glb) Apolo.precargar(CONFIG.MILA.glb);
     Modelos.precargar();                                     // mascotas del Santuario hechas con Sculta
 
-    $('#btn-start').addEventListener('click', () => { Sfx.init(); Sfx.unlock(); UI.hide('ov-start'); Despertar.preparar(); this.route(); Adviento.avisar(); });
+    $('#btn-start').addEventListener('click', () => {
+      Sfx.init(); Sfx.unlock(); UI.hide('ov-start');
+      if (Caida.prueba) { G.go('lobby'); return; }          // prueba de La caída: directo al lobby, sin intro ni avisos
+      Despertar.preparar(); this.route(); Adviento.avisar();
+    });
     // Mascotas
     const setTool = t => { Ep1.tool = t; $('#tool-caress').classList.toggle('on', t === 'caress'); $('#tool-feed').classList.toggle('on', t === 'feed'); Sfx.click(); };
     $('#tool-caress').addEventListener('click', () => setTool('caress'));

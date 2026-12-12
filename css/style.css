@@ -294,3 +294,16 @@ button{font-family:inherit;touch-action:manipulation;cursor:pointer}
   font:700 14px system-ui,sans-serif;letter-spacing:.5px;backdrop-filter:blur(4px);cursor:pointer}
 body.despertando #hud,body.despertando #zoom-ui,body.despertando #guide,body.despertando #actions,body.despertando #joy,
 body.despertando #avatar-chip,body.despertando #toast{visibility:hidden!important}
+/* Cinemática "La caída": barras de cine, destello blanco y botón para saltarla */
+#caida{position:fixed;inset:0;z-index:45;display:none;pointer-events:none;overflow:hidden}
+#caida.on{display:block}
+.caida-barra{position:absolute;left:0;right:0;height:0;background:#000;transition:height .7s ease}
+#caida-barra-a{top:0}
+#caida-barra-b{bottom:0}
+#caida.cine .caida-barra{height:7vh}
+#caida-flash{position:absolute;inset:0;background:#fff;opacity:0}
+#caida-saltar{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));z-index:2;pointer-events:auto;
+  background:rgba(255,255,255,.16);color:#fff;border:1.5px solid rgba(255,255,255,.55);border-radius:999px;padding:9px 16px;
+  font:700 14px system-ui,sans-serif;letter-spacing:.5px;backdrop-filter:blur(4px);cursor:pointer}
+body.cinematica #hud,body.cinematica #zoom-ui,body.cinematica #guide,body.cinematica #actions,body.cinematica #joy,
+body.cinematica #avatar-chip,body.cinematica #toast,body.cinematica #buzon-btn,body.cinematica #musica-btn{visibility:hidden!important}
