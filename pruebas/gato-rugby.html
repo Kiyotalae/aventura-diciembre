@@ -197,71 +197,39 @@ function equipar(g, tipo) {
   g.userData.tipo = tipo;
 }
 
-/* --------------------------------------------- animación de gatito */
-// En este gato las "piernas" de Roblox son las ancas que forman su cuerpo: si se giran, el
-// modelo se abre y se ve por dentro. Por eso las ancas, rodillas y pies se quedan SIEMPRE fijos
-// y la caminata se hace con el cuerpo entero: brinquitos, balanceo de lado a lado, squash &
-// stretch al caer y la colita. Los brazos solo giran en el hombro (±0.35) y la cabeza ±0.2.
-const lim = (v, m) => Math.max(-m, Math.min(m, v));
-const suave = x => x * x * (3 - 2 * x);
+/* ------------------------------------------- caminata estilo Roblox */
+// Como la primera versión: piernas y brazos opuestos con rodillas y codos que se doblan, un rebote
+// suave del cuerpo y la cabeza que se mece. El brazo con herramienta se queda en su pose (como
+// "tool" en Roblox). Usa los pivotes ART afinados y conserva los rellenos y la colita.
 function animar(g, dt, vel) {
-  const U = g.userData, H = U.h, C = U.cuerpo, anda = Math.min(1, vel / 0.85), t = performance.now() / 1000;
-  U.k = lerp(U.k || 0, anda, Math.min(1, dt * 5));
-  const k = U.k; U.w += dt * 7.2 * k;                         // ~2.3 brinquitos por segundo
-  // Ancas, rodillas y pies fijos en su posición original
-  ['musloD', 'musloI', 'piernaD', 'piernaI', 'pieD', 'pieI', 'antebrazoD', 'antebrazoI', 'manoD', 'manoI'].forEach(n => H[n].rotation.set(0, 0, 0));
-
-  // --- Brinquitos: sube y baja en arco; al tocar el piso se aplasta y al despegar se estira
-  const fase = Math.abs(Math.sin(U.w));                       // 0 = en el piso, 1 = arriba
-  const piso = Math.pow(1 - fase, 6);                         // golpecito justo al caer
-  C.position.y = fase * 0.13 * k + Math.sin(t * 2.2) * 0.004 * (1 - k);
-  const sy = 1 + (fase * 0.06 - piso * 0.16) * k + Math.sin(t * 2.2) * 0.012 * (1 - k), sxz = 1 / Math.sqrt(sy);
-  C.scale.set(sxz, sy, sxz);
-  // --- Balanceo de lado a lado (de un brinco al otro)
-  C.rotation.z = Math.sin(U.w) * 0.12 * k;
-
-  // --- Brazo libre (izquierdo): se mece solo desde el hombro
-  H.brazoI.rotation.x = lim(Math.sin(U.w) * 0.3 * k + Math.sin(t * 1.3) * 0.04 * (1 - k), 0.35); H.brazoI.rotation.z = -0.05;
-
-  // --- Herramienta
-  let inclina = 0;
+  const U = g.userData, H = U.h, anda = Math.min(1, vel / 1.0);
+  U.k = lerp(U.k || 0, anda, Math.min(1, dt * 6));
+  const k = U.k; U.w += dt * (2 + 7.5 * k);
+  const s = Math.sin(U.w), s2 = Math.sin(U.w * 2), t = performance.now() / 1000;
+  // Piernas (adelante = +x de giro)
+  H.musloD.rotation.x = s * 0.62 * k; H.musloI.rotation.x = -s * 0.62 * k;
+  H.piernaD.rotation.x = -Math.max(0, -s) * 0.9 * k - 0.05 * k; H.piernaI.rotation.x = -Math.max(0, s) * 0.9 * k - 0.05 * k;
+  H.pieD.rotation.x = Math.max(0, -s) * 0.4 * k; H.pieI.rotation.x = Math.max(0, s) * 0.4 * k;
+  // Brazo libre (izquierdo) se mece al revés que su pierna
+  H.brazoI.rotation.x = s * 0.55 * k; H.antebrazoI.rotation.x = (0.15 + Math.max(0, s) * 0.35) * k; H.brazoI.rotation.z = -0.06;
+  // Brazo con herramienta
   if (U.tipo === 'martillo') {
-    if (k < 0.5) {
-      // Martillando parado: el cuerpo entero se echa hacia atrás al alzar y hacia adelante al golpear;
-      // el martillo gira sobre su mano mucho más que el brazo
-      U.golpe = (U.golpe + dt / 1.1) % 1;
-      const p = U.golpe;
-      let ang;                                                  // ángulo del martillo en el mundo (0 = parado hacia arriba, - = al frente)
-      if (p < 0.55) ang = lerp(-0.6, 0.55, suave(p / 0.55));     // lo alza hacia atrás
-      else if (p < 0.68) ang = lerp(0.55, -1.45, suave((p - 0.55) / 0.13));   // ¡golpe!
-      else ang = lerp(-1.45, -0.6, suave((p - 0.68) / 0.32));    // regresa
-      inclina = ang * 0.16;                                     // golpe al frente = se inclina hacia adelante (x negativa)
-      const hombro = lim(0.12 - ang * 0.15, 0.35);
-      H.brazoD.rotation.x = hombro; H.brazoD.rotation.z = 0.04;
-      U.herr.rotation.x = ang - hombro - inclina;               // el martillo gira sobre la mano
-    } else {
-      // Caminando: lo lleva parado, con el brazo quieto, y el martillo se mece con los brinquitos
-      const hombro = 0.28 + Math.sin(U.w * 2) * 0.04;
-      H.brazoD.rotation.x = hombro; H.brazoD.rotation.z = 0.04;
-      U.herr.rotation.x = -0.25 - hombro + Math.sin(U.w * 2 + 0.6) * 0.18;
-    }
+    // Lo trae al frente como herramienta de Roblox y de vez en cuando da un martillazo al aire
+    const golpe = Math.max(0, Math.sin(t * 1.3 + U.w * 0.02)) ** 8;
+    H.brazoD.rotation.x = lerp(H.brazoD.rotation.x, 1.35 + golpe * 0.9 - s * 0.08 * k, Math.min(1, dt * 10));
+    H.antebrazoD.rotation.x = 0.15 - golpe * 0.5; H.manoD.rotation.x = -golpe * 0.4;
   } else {
-    // Caja: el brazo casi quieto y la caja se columpia en la mano con cada brinco
-    H.brazoD.rotation.x = lim(-Math.sin(U.w) * 0.1 * k + 0.04, 0.35); H.brazoD.rotation.z = 0.12;
-    U.herr.rotation.x = Math.sin(U.w * 2 + 0.9) * 0.22 * k + Math.sin(t * 1.4) * 0.03 * (1 - k);
-    U.herr.rotation.z = -0.1 + Math.sin(U.w + 0.5) * 0.08 * k;
+    // Carga la caja colgando: el brazo casi no se mueve y la caja se balancea con el paso
+    H.brazoD.rotation.x = -s * 0.12 * k + 0.05; H.brazoD.rotation.z = 0.18; H.antebrazoD.rotation.x = 0.1;
+    H.manoD.rotation.x = Math.sin(U.w + 0.8) * 0.18 * k; H.manoD.rotation.z = -0.15;
   }
-  U.inc = lerp(U.inc || 0, inclina, Math.min(1, dt * 18));
-  C.rotation.x = U.inc;
-
-  // --- Cabeza: giritos chiquitos para mirar a los lados o ladearla (máx. ±0.2)
-  H.cabeza.rotation.y = lim(Math.sin(t * 0.55 + U.w * 0.05) * 0.18, 0.2);
-  H.cabeza.rotation.z = lim(Math.sin(U.w) * 0.1 * k + Math.sin(t * 0.8) * 0.12 * (1 - k), 0.2);
-  H.cabeza.rotation.x = lim(-U.inc * 0.5, 0.2);
-
-  // --- Colita: ondea en cadena, más rápido al brincar
-  const fc = 4 + 5 * k;
-  U.juntas.forEach((j, i) => { j.rotation.z = Math.sin(t * fc - i * 0.6) * (0.12 + 0.1 * k); j.rotation.x = -0.12 + Math.sin(t * fc * 0.5 - i * 0.5) * 0.06; });
+  // Cuerpo: rebote, leve giro de cadera y la cabeza que se mece
+  H.raiz.position.y = ART.raiz[1] + Math.abs(s2) * 0.06 * k + Math.sin(t * 2) * 0.01 * (1 - k);
+  H.raiz.rotation.y = s * 0.08 * k; H.torso.rotation.y = -s * 0.12 * k; H.torso.rotation.x = 0.06 * k;
+  H.cabeza.rotation.z = Math.sin(U.w) * 0.06 * k + Math.sin(t * 1.1) * 0.04 * (1 - k); H.cabeza.rotation.x = -0.05 * k;
+  // Colita: ondea en cadena
+  const fc = 4 + 4 * k;
+  U.juntas.forEach((j, i) => { j.rotation.z = Math.sin(t * fc - i * 0.6) * (0.12 + 0.08 * k); j.rotation.x = -0.12 + Math.sin(t * fc * 0.5 - i * 0.5) * 0.06; });
 }
 
 /* ------------------------------------------------------------ montaje */
