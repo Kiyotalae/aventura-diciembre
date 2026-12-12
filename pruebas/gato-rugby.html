@@ -122,22 +122,10 @@ function armarGato(plantilla) {
   relleno('torso', 0.48, 0, 0.3, 0.07, 1, 1.25, 1);                          // pecho / cintura
   relleno('torso', 0.2, 0.33, 0.8, -0.07); relleno('torso', 0.2, -0.33, 0.8, -0.07);   // hombros
   relleno('raiz', 0.55, 0, -0.35, 0.05, 1.05, 1.1, 1.05);                   // panza entre las ancas
-  // Colita atigrada (el modelo de Roblox no trae): 7 segmentos que se mueven en cadena
-  const cola = new THREE.Group(); cola.position.set(0, -0.62, 0.62); cola.rotation.x = 1.05; huesos.raiz.add(cola);
-  const rayado = mat(0xffffff, { map: texRayas() });
-  let padre = cola; const juntas = [];
-  for (let i = 0; i < 7; i++) {
-    const j = new THREE.Group(); j.position.y = i ? 0.2 : 0; padre.add(j); juntas.push(j);
-    const r = 0.15 - i * 0.012;
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r, 0.22, 10), rayado); s.position.y = 0.1; j.add(s);
-    const b = new THREE.Mesh(new THREE.SphereGeometry(r * 0.95, 10, 8), i === 6 ? mat(0x2e2620) : pelo); b.position.y = 0.2; j.add(b);
-    padre = j;
-  }
-  huesos.cola = cola;
   const escala = ALTO_GATO / (bb.max.y - bb.min.y);
-  // cuerpo: grupo con el origen en el piso para los brinquitos, el balanceo y el squash & stretch
+  // cuerpo: grupo con el origen en el piso
   const g = new THREE.Group(), cuerpo = new THREE.Group(); raizGrupo.scale.setScalar(escala); cuerpo.add(raizGrupo); g.add(cuerpo); g.add(sombra(0.32));
-  g.userData = { h: huesos, w: Math.random() * 6, cuerpo, juntas, golpe: Math.random() };
+  g.userData = { h: huesos, w: Math.random() * 6, cuerpo };
   return g;
 }
 // Café del pelaje del gato (para los rellenos y la cola) y una textura con sus rayitas
@@ -200,7 +188,7 @@ function equipar(g, tipo) {
 /* ------------------------------------------- caminata estilo Roblox */
 // Como la primera versión: piernas y brazos opuestos con rodillas y codos que se doblan, un rebote
 // suave del cuerpo y la cabeza que se mece. El brazo con herramienta se queda en su pose (como
-// "tool" en Roblox). Usa los pivotes ART afinados y conserva los rellenos y la colita.
+// "tool" en Roblox). Usa los pivotes ART afinados y solo agrega los rellenos de pelaje.
 function animar(g, dt, vel) {
   const U = g.userData, H = U.h, anda = Math.min(1, vel / 1.0);
   U.k = lerp(U.k || 0, anda, Math.min(1, dt * 6));
@@ -224,12 +212,9 @@ function animar(g, dt, vel) {
     H.manoD.rotation.x = Math.sin(U.w + 0.8) * 0.18 * k; H.manoD.rotation.z = -0.15;
   }
   // Cuerpo: rebote, leve giro de cadera y la cabeza que se mece
-  H.raiz.position.y = ART.raiz[1] + Math.abs(s2) * 0.06 * k + Math.sin(t * 2) * 0.01 * (1 - k);
+  H.raiz.position.y = ART.raiz[1];                                   // sin rebote: camina pegado al piso
   H.raiz.rotation.y = s * 0.08 * k; H.torso.rotation.y = -s * 0.12 * k; H.torso.rotation.x = 0.06 * k;
   H.cabeza.rotation.z = Math.sin(U.w) * 0.06 * k + Math.sin(t * 1.1) * 0.04 * (1 - k); H.cabeza.rotation.x = -0.05 * k;
-  // Colita: ondea en cadena
-  const fc = 4 + 4 * k;
-  U.juntas.forEach((j, i) => { j.rotation.z = Math.sin(t * fc - i * 0.6) * (0.12 + 0.08 * k); j.rotation.x = -0.12 + Math.sin(t * fc * 0.5 - i * 0.5) * 0.06; });
 }
 
 /* ------------------------------------------------------------ montaje */
