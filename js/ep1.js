@@ -512,7 +512,7 @@ const Ep1 = {
     const cartel = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.6), new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide }));
     cartel.position.set(T.x, 1.7, z0 - 0.35); cartel.rotation.set(0, Math.PI, -0.08); S.add(cartel); this.cartelRoto = cartel;
     S.add(this.sign(E.letrero || '🚧 FUERA DE SERVICIO', T.x, 4.6, T.z0 - 1, 1.3), this.sub(E.sub || 'Las escaleras están cerradas por ahora 🔒', T.x, 3.6, T.z0 - 1));
-    if (peor) Caida.escombros(S, T, yAt);
+    if (peor) { Caida.escombros(S, T, yAt); Cuadrilla.montar(T, S); }    // y la cuadrilla de gatos trabajando
     put(new THREE.Mesh(new THREE.BoxGeometry(T.w, 0.04, 2.5), mat(0x3a3844)), T.x, 0.02, T.z0 - 2.2, S);
     G.addInteract({ x: T.x, y: 0, z: T.z0 - 2.2, r: 3, icon: '🚧', label: 'Fuera de servicio', cls: 'dark', fn: () => { Sfx.error(); UI.toast(E.aviso || '🚧 Las escaleras están en reparación', 2600); } });
     this.skyGo = true;      // nunca lleva al cielo mientras estén cerradas
@@ -536,7 +536,9 @@ const Ep1 = {
     // El barrio del café y la pradera del jardín también tienen su propio mundo
     if (this.safe) Barrios.update(dt, t); else { GuatemalaWorldSync.cafe = 0; GuatemalaWorldSync.jardin = 0; }
     // Junto a las escaleras ya no hay nada alrededor: solo nubes, las escaleras y ella
-    const kcObj = this.safe ? clamp((Math.min(-8 - p.pos.x, p.pos.z - 10) + 9) / 12, 0, 1) : 0;
+    const enCine = typeof Caida !== "undefined" && Caida.activa;              // en La caída se ve todo el mundo
+    const kcObj = this.safe && !enCine ? clamp((Math.min(-8 - p.pos.x, p.pos.z - 10) + 9) / 12, 0, 1) : 0;
+    if (enCine) this.kCielo = 0;
     this.kCielo = lerp(this.kCielo || 0, kcObj, Math.min(1, dt * 1.4));
     GuatemalaWorldSync.cielo = this.kCielo * this.kCielo * (3 - 2 * this.kCielo);
     const W = GuatemalaWorldSync; W.actualizar(dt, p.pos);
@@ -579,6 +581,7 @@ const Ep1 = {
     this.snow.position.set(p.pos.x, Math.max(-4, p.pos.y - 6), p.pos.z);
     this.snow.visible = !Nieve.on && !!CONFIG.NIEVE_LOBBY && !(GuatemalaWorldSync.s && GuatemalaWorldSync.s.llueve);   // en Guatemala no nieva: la nieve queda opcional
     if (this.cartelRoto) this.cartelRoto.rotation.z = -0.08 + Math.sin(t * 1.3) * 0.05;
+    Cuadrilla.update(dt);
     Nieve.update(dt);
   },
   actions() {

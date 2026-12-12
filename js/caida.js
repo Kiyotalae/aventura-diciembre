@@ -6,7 +6,10 @@
    Parte 2: cae (tercera persona, tomas de cine: de lado, desde abajo y en
             cámara lenta), revienta las Escaleras al cielo y una toma amplia
             enseña el desastre con ella tirada entre los escombros.
-   (Las Partes 3 y 4 —despertar, gatos rugby y helicóptero— van después.)
+   Parte 3: despierta en primera persona entre la niebla; llega una pickup y
+            dos gatos rugby se ponen a "arreglar" las escaleras.
+   Parte 4: un helicóptero (piloteado por otro gato) la sube con un cable,
+            la niebla se va, se ve todo el mundo y la deja junto al cofre.
    · Igual que el despertar: GSAP para la línea de tiempo y G.cam.override
      para la cámara. Mientras dura: G.busy, sin HUD y botón "Saltar".
    · Sale una sola vez (localStorage). Al final las escaleras quedan rotas
@@ -74,6 +77,9 @@ const Caida = {
     this.piezas = []; this.polvo = []; this.ts = 1; this.fase = 1; this.sonT = 0;
     this.pos = new V3(0, 0, 3.5); this.yaw = 0; this.anda = false; this.aire = false; this.tirada = 0;
     this.S = { shake: 0, grieta: 0, flash: 0, a: 0, ty: 0 };
+    this.mira = new V3(); this.sigue = null; this.fp = false; this.colgada = false; this.niebla = 0; this.motor = 0; this.rotorVol = 0;
+    this.cgatos = []; this.lejos = 12; this.troca = this.heli = this.brazo = this.cielo = null; this._tx = null; this.sinNiebla = [];
+    GatoRugby.cargar().catch(() => { });           // los gatos rugby se descargan desde ya
     const T = Ep1.STAIRS; this.yAt = z => (z - T.z0) / (T.z1 - T.z0) * T.h;
     this.armarPiso();
 
@@ -222,7 +228,149 @@ const Caida = {
     // Toma amplia del desastre
     tl.call(() => { this.toma = this.tomas.amplia; S.a = 0; }, null, t0 + 9.2);
     tl.to(S, { a: 1, duration: 5.2, ease: 'sine.inOut' }, t0 + 9.2);
-    tl.to(X, { y: 1, duration: 0.01 }, t0 + 14.6);                                  // pausa final
+    this.linea34(tl, t0 + 14.6);
+  },
+
+  /* ------------------------------ PARTES 3 y 4: despierta y el rescate */
+  L: { x: -20, z: 41 },                     // donde quedó tirada
+  linea34(tl, t3) {
+    const S = this.S, L = this.L, sube = { y: 0 };
+    const pos = (x, y, z) => new V3(x, y, z);
+    // ---------- PARTE 3: primera persona, como el despertar
+    tl.call(() => {
+      this.fase = 3; this.fp = true; this.niebla = 1; this.tirada = 0; this.aire = false;
+      if (this.cielo) this.cielo.position.set(0, 0, 0);       // el lobby vuelve a su lugar (la niebla lo tapa)
+      Object.assign(S, { abre: 0, blur: 8, alto: 0.32, roll: 0.5, brazo: 0, soba: 0, arriba: 0 });
+      this.pos.set(L.x, 0, L.z); this.yaw = Math.PI / 2;
+      this.mira.set(L.x + 0.8, 6, L.z + 0.3); this.sigue = null;
+      this.toma = this.tomas.ojos; this.parpados(true);
+      this.armarRescate();
+    }, null, t3);
+    // Abre los ojos: 20 %, cierra, 50 %, parpadea y abre del todo; la vista se aclara
+    tl.to(S, { abre: 0.2, duration: 0.9, ease: 'power2.out' }, t3 + 0.5)
+      .to(S, { abre: 0, duration: 0.45, ease: 'power2.in' })
+      .to(S, { abre: 0.5, duration: 0.9, ease: 'power2.out' }, '+=0.35')
+      .to(S, { abre: 0.08, duration: 0.11 }, '+=0.25')
+      .to(S, { abre: 0.55, duration: 0.13 })
+      .to(S, { abre: 0.05, duration: 0.1 })
+      .to(S, { abre: 1, duration: 0.9, ease: 'power3.out' });
+    tl.to(S, { blur: 0.6, duration: 4.4, ease: 'power1.in' }, t3 + 0.3);
+    // Se levanta (con quejidito) mirando al frente
+    tl.call(() => this.quejido(), null, t3 + 4.4);
+    tl.to(S, { alto: 1.62, roll: 0, duration: 2.4, ease: 'power2.inOut' }, t3 + 4.4);
+    tl.to(this.mira, { x: L.x + 8, y: 1.3, z: L.z - 0.4, duration: 2.4, ease: 'sine.inOut' }, t3 + 4.4);
+    // Se soba la cabeza: su mano entra a la pantalla
+    tl.to(S, { brazo: 1, duration: 0.6, ease: 'power2.out' }, t3 + 7.0);
+    tl.to(S, { soba: 1, duration: 0.3 }, t3 + 7.5);
+    tl.to(this.mira, { y: 0.9, duration: 0.8, ease: 'sine.inOut', yoyo: true, repeat: 1 }, t3 + 7.4);
+    tl.to(S, { soba: 0, duration: 0.3 }, t3 + 9.0);
+    tl.to(S, { brazo: 0, blur: 0, duration: 0.6, ease: 'power2.in' }, t3 + 9.2);
+    // Todo nublado... y unos faros que se acercan
+    const cam = { x: 46 };
+    tl.call(() => { this.motor = 0.5; }, null, t3 + 10.2);
+    tl.to(cam, { x: -9.5, duration: 5.6, ease: 'power2.out', onUpdate: () => { if (this.troca) this.troca.position.x = cam.x; this.motor = 0.35 + (cam.x - -9.5) / 55 * 0.65; } }, t3 + 10.2);
+    tl.call(() => { this.motor = 0; Sfx.noise(0.5, 0.12, 0, 1800, 'bandpass'); }, null, t3 + 15.9);
+    // Se bajan los dos gatos y van directo a las escaleras; ella los sigue con la mirada
+    tl.call(() => { Sfx.pop(); setTimeout(() => this.activa && Sfx.pop(), 220); this.bajanGatos(); }, null, t3 + 16.6);
+    tl.call(() => { this.sigue = () => this.medioGatos(); this.caminanGatos(); }, null, t3 + 17.0);
+    tl.call(() => this.trabajan(), null, t3 + 21.5);
+
+    // ---------- PARTE 4: el rescate
+    const t4 = t3 + 25.5, H = { x: 42, y: 26, z: L.z };
+    tl.call(() => { this.rotorVol = 0; if (this.heli) { this.heli.visible = true; this.heli.position.set(H.x, H.y, H.z); } this.sigue = () => this.heli.position.clone().add(pos(0, -0.4, 0)); }, null, t4);
+    tl.to(this, { rotorVol: 1, duration: 4, ease: 'power1.in' }, t4);
+    tl.to(this, { lejos: 24, duration: 5, ease: 'power1.inOut' }, t4 + 2);                 // el aire de las hélices empieza a abrir la niebla
+    tl.to(H, { x: L.x, y: 10.2, z: L.z + 0.2, duration: 5, ease: 'power2.out', onUpdate: () => this.heli && this.heli.position.set(H.x, H.y, H.z) }, t4);
+    // Baja el cable hasta ella (solo se ve el cable)
+    const cab = { L: 0.4 };
+    tl.call(() => { this.sigue = () => this.ganchoMundo().add(pos(0, -0.3, 0)); }, null, t4 + 4.8);
+    tl.to(cab, { L: 6.9, duration: 2.2, ease: 'power1.inOut', onUpdate: () => this.heli && this.heli.userData.cable(cab.L) }, t4 + 5.0);
+    tl.to(S, { brazo: 1, arriba: 1, duration: 0.5, ease: 'power2.out' }, t4 + 7.1);
+    tl.call(() => { Sfx.hit(); this.colgada = true; }, null, t4 + 7.6);
+    // La levanta: el helicóptero sube y el cable se acorta
+    tl.to(H, { y: 37, duration: 9, ease: 'power1.inOut', onUpdate: () => this.heli && this.heli.position.set(H.x, H.y, H.z) }, t4 + 7.8);
+    tl.to(cab, { L: 3.4, duration: 4, ease: 'power1.inOut', onUpdate: () => this.heli && this.heli.userData.cable(cab.L) }, t4 + 7.8);
+    tl.to(S, { brazo: 0, duration: 0.5 }, t4 + 9.6);
+    // Mira hacia atrás: los gatos ponen el letrero y siguen trabajando
+    tl.call(() => { this.sigue = () => this.medioGatos().add(pos(0, -0.3, 0)); }, null, t4 + 9.6);
+    tl.call(() => this.ponenLetrero(), null, t4 + 10.2);
+    // Las hélices se llevan la niebla
+    tl.to(this, { niebla: 0, duration: 4.5, ease: 'power1.inOut' }, t4 + 12);
+    // Toma bonita desde arriba con todo el mundo
+    tl.call(() => { this.fp = false; this.parpados(false); this.toma = this.tomas.aerea; S.a = 0; }, null, t4 + 16.2);
+    tl.to(S, { a: 1, duration: 6, ease: 'sine.inOut' }, t4 + 16.2);
+    // Vuela al lobby y la deja junto al cofre
+    const ang = { r: -Math.PI / 2 };
+    tl.call(() => { this.toma = this.tomas.vuelo; }, null, t4 + 22.2);
+    tl.to(ang, { r: Math.atan2(0 - L.x, 4.5 - L.z), duration: 1.5, ease: 'sine.inOut', onUpdate: () => this.heli && (this.heli.rotation.y = ang.r) }, t4 + 22.2);
+    tl.to(H, { x: 0, y: 13.6, z: 4.5, duration: 6, ease: 'power2.inOut', onUpdate: () => this.heli && this.heli.position.set(H.x, H.y, H.z) }, t4 + 22.4);
+    tl.call(() => { this.toma = this.tomas.bajada; }, null, t4 + 28.4);
+    tl.to(cab, { L: 10.5, duration: 2.6, ease: 'power1.inOut', onUpdate: () => this.heli && this.heli.userData.cable(cab.L) }, t4 + 28.4);
+    tl.call(() => { this.colgada = false; this.pos.set(0, 0.2, 4.5); this.yaw = Math.PI; Sfx.pop(); }, null, t4 + 31.0);
+    tl.to(sube, { y: 1, duration: 0.01 }, t4 + 32.2);
+  },
+  // Camioneta, gatos y helicóptero (todo listo desde el principio de la Parte 3)
+  armarRescate() {
+    const g = this.grp;
+    this.troca = GatoRugby.camioneta(); this.troca.position.set(46, 0, 38.4); this.troca.rotation.y = -Math.PI / 2; g.add(this.troca);
+    this.troca.traverse(o => { if (o.material && o.material.fog === false) o.userData.caidaLuz = true; });
+    this.heli = GatoRugby.helicoptero(true); this.heli.visible = false; this.heli.rotation.y = -Math.PI / 2; g.add(this.heli);
+    this.cgatos = [];
+    if (GatoRugby.plantilla) ['martillo', 'caja'].forEach(tipo => {
+      const c = GatoRugby.crear(tipo); c.visible = false; g.add(c); this.cgatos.push({ g: c, acc: 'herr' });
+    });
+    // Brazo de ella para la primera persona (manga café y mano)
+    const b = this.brazo = new THREE.Group(), piel = new THREE.MeshLambertMaterial({ color: 0xf4e1d8, depthTest: false }), manga = new THREE.MeshLambertMaterial({ color: 0x5b3b2c, depthTest: false });
+    const mano = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), piel); b.add(mano);
+    const ante = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.32), piel); ante.position.z = 0.24; b.add(ante);
+    const mg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.5), manga); mg.position.z = 0.62; b.add(mg);
+    b.traverse(o => { o.renderOrder = 999; }); b.visible = false; g.add(b);
+    // Lo que no le hace caso a la niebla (cielo, sol, estrellas): se esconde mientras está nublado
+    this.sinNiebla = [];
+    G.scene.traverse(o => { if (o.material && o.material.fog === false && !o.userData.caidaLuz) this.sinNiebla.push([o, o.visible]); });
+  },
+  bajanGatos() {
+    const t = this.troca.position;
+    this.cgatos.forEach((q, i) => { q.g.visible = true; q.g.position.set(t.x - 0.4, 0, t.z + (i ? -1.4 : 1.4)); q.g.rotation.y = -Math.PI / 2; });
+  },
+  caminanGatos() {
+    const dest = [new V3(-18.7, 0, 44.4), new V3(-21.4, 0, 44.9)];
+    this.cgatos.forEach((q, i) => GatoRugby.caminar(q.g, dest[i], 2.3, () => { q.g.rotation.y = Math.atan2(-20.2 - dest[i].x, 47 - dest[i].z); }));
+  },
+  trabajan() {
+    const [m, c] = this.cgatos; if (!m) return;
+    m.acc = 'martilla';
+    if (c) {
+      c.acc = 'agacha';
+      gsap.delayedCall(0.5, () => { if (this.activa) GatoRugby.soltarCaja(c.g, this.grp); });
+      gsap.delayedCall(1.1, () => { if (this.activa) { GatoRugby.darLlave(c.g); c.acc = 'llave'; } });
+    }
+  },
+  ponenLetrero() {
+    const l = this.letrero = GatoRugby.letrero(); l.position.set(-17.4, 0, 42.6); l.rotation.set(-Math.PI / 2, Math.PI / 2 + 0.4, 0); this.grp.add(l);
+    gsap.to(l.rotation, { x: 0, duration: 0.9, ease: 'back.out(2)' });
+    this.nube(l.position.clone().add(new V3(0, 0.3, 0)), 0.8, 5);
+    const m = this.cgatos[0]; if (m) { m.acc = 'agacha'; gsap.delayedCall(1.3, () => { if (this.activa) m.acc = 'martilla'; }); }
+  },
+  medioGatos() {
+    const v = new V3(), n = this.cgatos.length;
+    if (!n) return new V3(-20, 0.6, 45);
+    this.cgatos.forEach(q => v.add(q.g.position)); return v.divideScalar(n).add(new V3(0, 0.6, 0));
+  },
+  ganchoMundo() { const h = this.heli.userData.gancho; h.updateMatrixWorld(true); return new V3().setFromMatrixPosition(h.matrixWorld); },
+  quejido() { Sfx.tone(240, 0.5, 'sine', 0.08, 0, null, 170); },
+  parpados(on) {
+    ['#caida-pa', '#caida-pb'].forEach(id => { const e = $(id); if (e) e.style.display = on ? 'block' : 'none'; });
+    if (!on) $('#game').style.filter = '';
+  },
+  pintaOjos() {
+    const S = this.S, a = $('#caida-pa'), b = $('#caida-pb');
+    if (!a || a.style.display !== 'block') return;
+    const arco = S.abre * 32, sube = (S.abre * 0.9 + Math.pow(S.abre, 4) * 0.22) * 100;
+    a.style.transform = `translateY(${-sube}%)`; b.style.transform = `translateY(${sube}%)`;
+    a.style.background = `radial-gradient(ellipse 72% ${arco}% at 50% 100%, transparent 80%, #000 100%)`;
+    b.style.background = `radial-gradient(ellipse 72% ${arco}% at 50% 0%, transparent 80%, #000 100%)`;
+    $('#game').style.filter = S.blur > 0.05 ? `blur(${S.blur.toFixed(2)}px)` : '';
   },
 
   /* ----------------------------------------------------------- tomas */
@@ -247,6 +395,18 @@ const Caida = {
       cam.position.set(lerp(-1, 2.5, S.a), lerp(19, 23, S.a), lerp(22, 19, S.a));
       cam.lookAt(-20, lerp(6, 4, S.a), 41);
     },
+    // Primera persona: desde sus ojos hacia donde mira (Caida.mira)
+    ojos(cam, P, S) {
+      cam.position.set(P.x, P.y + S.alto, P.z); cam.lookAt(Caida.mira); cam.rotateZ(S.roll);
+    },
+    // Toma bonita desde arriba: se ve todo el mundo mientras el helicóptero sube
+    aerea(cam, P, S) {
+      const H = Caida.heli.position, a = lerp(0.2, 1.4, S.a), r = 24;
+      cam.position.set(H.x + Math.cos(a) * r, H.y + 13, H.z + Math.sin(a) * r);
+      cam.lookAt(lerp(H.x, -4, 0.55), lerp(H.y, 0, 0.55), lerp(H.z, 18, 0.55));
+    },
+    vuelo(cam, P) { cam.position.set(P.x + 8, P.y + 4.5, P.z + 9); cam.lookAt(P.x, P.y + 1.5, P.z); },
+    bajada(cam, P) { cam.position.set(4.5, 5, 13.5); cam.lookAt(P.x, P.y + 1.2, P.z); },
     // Al final: de arriba del lobby baja a la tercera persona de siempre
     regreso(cam, P, S) {
       const c = G.cam, ty = P.y + (c.head || 1.5), cq = Math.cos(c.pitch), D = c.dist * (c.zoom || 1);
@@ -258,9 +418,31 @@ const Caida = {
   },
   camara(cam) {
     const S = this.S;
+    if (this.sigue && this.fp) this.mira.lerp(this.sigue(), 0.07);     // la mirada sigue a algo (gatos, helicóptero, cable)
     this.toma(cam, this.pos, S);
     if (S.shake > 0.001) { const k = S.shake; cam.position.x += (Math.random() - 0.5) * k; cam.position.y += (Math.random() - 0.5) * k; cam.position.z += (Math.random() - 0.5) * k; }
     $('#caida-flash').style.opacity = S.flash.toFixed(3);
+    if (this.fase >= 3) { this.pintaOjos(); this.ponerBrazo(cam); this.ponerNiebla(); }
+  },
+  // Niebla espesa (se pone después del clima de cada cuadro, para que mande ella)
+  ponerNiebla() {
+    const k = this.niebla || 0, sc = G.scene, gris = this._gris || (this._gris = new THREE.Color(0x9ea3ae));
+    const lejos = this.lejos || 12;
+    if (sc.fog) { sc.fog.color.lerp(gris, k); sc.fog.near = lerp(sc.fog.near, 1.2, k); sc.fog.far = lerp(sc.fog.far, lejos, k); }
+    if (sc.background && sc.background.isColor) sc.background.lerp(gris, k);
+    (this.sinNiebla || []).forEach(([o, v]) => { o.visible = k > 0.35 ? false : v; });
+  },
+  // Su brazo en primera persona: de abajo a la frente (sobarse) o hacia arriba (agarrar el cable)
+  ponerBrazo(cam) {
+    const b = this.brazo, S = this.S; if (!b) return;
+    b.visible = this.fp && S.brazo > 0.01; if (!b.visible) return;
+    const t = G.time, k = S.brazo, A = S.arriba || 0;
+    const mano = new V3(lerp(0.12, 0.06, A), lerp(0.2, 0.46, A), lerp(-0.42, -0.62, A));
+    mano.x += Math.sin(t * 13) * 0.045 * S.soba; mano.y += Math.cos(t * 13) * 0.03 * S.soba;
+    const fuera = new V3(0.5, -0.8, -0.45), codo = new V3(lerp(0.5, 0.62, A), lerp(-0.45, -0.5, A), lerp(-0.2, -0.05, A));
+    cam.updateMatrixWorld();
+    b.position.copy(fuera.lerp(mano, k)).applyMatrix4(cam.matrixWorld);
+    b.lookAt(codo.applyMatrix4(cam.matrixWorld));
   },
 
   /* ------------------------------------------------- cada cuadro (dt) */
@@ -269,7 +451,14 @@ const Caida = {
     p.pos.copy(this.pos); p.vel.set(0, 0, 0); p.yaw = this.yaw;
     g.position.copy(this.pos); g.rotation.set(0, this.yaw, 0);
     G.shadow.visible = this.fase === 1 && this.pos.y > -0.2; if (G.shadow.visible) { G.shadow.position.set(this.pos.x, 0.04, this.pos.z); G.shadow.scale.setScalar(1); }
-    if (this.tirada) {
+    g.visible = !this.fp;
+    if (this.colgada && this.heli) {
+      // Colgada del gancho: los pies 2.2 m abajo de él, se mece un poquito
+      const gm = this.ganchoMundo(); this.pos.set(gm.x, gm.y - 2.2, gm.z);
+      p.pos.copy(this.pos); g.position.copy(this.pos); this.yaw = this.heli.rotation.y;
+      animAvatar(g, d, false, true);
+      g.rotation.set(Math.sin(t * 1.1) * 0.08, this.yaw, Math.sin(t * 0.8) * 0.06);
+    } else if (this.tirada) {
       // Tirada boca arriba entre los escombros
       g.rotation.set(-Math.PI / 2 * this.tirada, this.yaw, 0.15 * this.tirada); g.position.y += 0.25 * this.tirada;
     } else if (this.aire) {
@@ -289,10 +478,33 @@ const Caida = {
       const k = clamp((S.grieta - q.d) / (1 - q.d), 0, 1);
       q.c.scale.z = Math.max(0.001, k); q.ramas.forEach(r => { r.scale.z = Math.max(0.001, clamp(k * 1.6 - 0.6, 0, 1)); });
     });
-    // Sonidos que se repiten: retumbe del temblor y viento al caer
-    this.sonT -= dt;
+    // Parte 3 y 4: gatos, camioneta y helicóptero
+    if (this.fase >= 3) {
+      (this.cgatos || []).forEach(q => {
+        if (!q.g.visible) return;
+        const golpe = GatoRugby.animar(q.g, dt, q.g.userData.vel || 0, q.g.userData.vel ? 'herr' : q.acc);
+        if (golpe) {
+          G.sparks(GatoRugby.puntaHerr(q.g), 0xffd25a, 9, 3.2);
+          const dd = q.g.position.distanceTo(this.pos);
+          Sfx.tone(1400 + Math.random() * 500, 0.07, 'square', Math.max(0.015, 0.07 - dd * 0.002));
+          if (q.acc === 'martilla') Sfx.noise(0.06, Math.max(0.03, 0.14 - dd * 0.003), 0, 2500, 'highpass');
+        }
+      });
+      if (this.troca) {
+        const x = this.troca.position.x, v = this._tx == null ? 0 : (x - this._tx) / Math.max(dt, 1e-4); this._tx = x;
+        this.troca.userData.ruedas.forEach(w => { w.rotation.x -= v * dt / 0.42; });
+      }
+      if (this.heli && this.heli.visible) GatoRugby.girarHelices(this.heli, dt);
+    }
+    // Sonidos que se repiten: retumbe del temblor, viento al caer, motor y hélices
+    this.sonT -= dt; this.rotT = (this.rotT || 0) - dt;
+    if (this.rotorVol > 0.01 && this.rotT <= 0 && this.heli) {
+      const dd = this.heli.position.distanceTo(this.pos);
+      this.rotT = 0.11; Sfx.noise(0.07, this.rotorVol * Math.max(0.06, 0.32 - dd * 0.004), 0, 150, 'lowpass');
+    }
     if (this.sonT <= 0) {
-      if (this.temblando) { this.sonT = 0.22; Sfx.noise(0.35, 0.18 + S.shake * 0.5, 0, 110, 'lowpass'); }
+      if (this.motor > 0.01) { this.sonT = 0.16; Sfx.tone(48 + this.motor * 30, 0.18, 'sawtooth', 0.025 + this.motor * 0.04); }
+      else if (this.temblando) { this.sonT = 0.22; Sfx.noise(0.35, 0.18 + S.shake * 0.5, 0, 110, 'lowpass'); }
       else if (this.viento) { this.sonT = 0.3; Sfx.noise(0.45, 0.1, 0, 650, 'bandpass'); }
       else this.sonT = 0.1;
     }
@@ -407,6 +619,7 @@ const Caida = {
     UI.fade(() => {
       // Queda como al final para siempre: escaleras rotas (peor) y bloqueadas; ella en el lobby
       this.marcar();
+      this.parpados(false); this.fp = false; this.colgada = false; this.niebla = 0; this.motor = 0; this.rotorVol = 0; this.sigue = null;
       const p0 = G.player; if (p0) p0.guion = null;
       G.setMode('lobby', {});
       const p = G.player;
@@ -426,6 +639,6 @@ const Caida = {
     document.body.classList.remove('cinematica');
     this.activa = false; this.cerrando = false; this.piezas = []; this.polvo = [];
     Input.reset(); G.busy = false;
-    if (this.prueba) UI.toast('🎬 Fin de la Parte 1 y 2 · Panel Admin para verla otra vez', 3600);
+    if (this.prueba) UI.toast('🎬 Fin de La caída · Panel Admin para verla otra vez', 3600);
   }
 };
