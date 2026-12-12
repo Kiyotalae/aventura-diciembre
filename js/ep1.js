@@ -1023,7 +1023,7 @@ const Chest = {
   close() {
     const S = Save.data.ep1; S.chestOpened = true; Save.commit();
     UI.hide('ov-chest'); Ep1.refresh(); Correo.cofre();
-    // Justo después le llega el "correo" de la Carta de Adviento; al cerrarlo sigue el reloj del 31
-    UI.fade(() => { Ep1.buildSafe(); G.teleport(0, 0.3, 11); Adviento.refrescar(); Adviento.abrir(() => Caida.despuesDelCofre()); });
+    // Después del cofre: La caída (en el lobby flotante) o, si no toca, el suelo seguro y el reloj del 31
+    UI.fade(() => Caida.despuesDelCofre());
   }
 };

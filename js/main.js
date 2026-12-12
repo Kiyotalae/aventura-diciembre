@@ -88,15 +88,6 @@ const Admin = {
       this.estado(); this.rehacerLobby();
     }
     else if (cmd === 'nieve-borrar') { Nieve.S.munecos = []; Save.commit(); this.estado(); this.rehacerLobby(); UI.toast('🧹 Muñecos quitados', 1400); }
-    else if (cmd.indexOf('adv-') === 0) {
-      const A = Adviento;
-      if (cmd === 'adv-abrir') { this.close(); if (!Save.data.ep1.chestOpened) UI.toast('Primero se abre el Cofre del 24 (o se prueba igual) 📬'); A.abrir(); }
-      else if (cmd === 'adv-dia') A.diaPrueba = A.diaPrueba == null ? 24 : A.diaPrueba >= 31 ? 24 : A.diaPrueba + 1;
-      else if (cmd === 'adv-real') A.diaPrueba = null;
-      else if (cmd === 'adv-borrar') { delete Save.data.ep2.adviento; Save.commit(); }
-      A.refrescar();
-      $('#admin-adv').textContent = (A.diaPrueba == null ? 'Fecha real (hoy: ' + A.hoy() + ')' : 'Día de prueba: ' + A.diaPrueba + ' de diciembre') + ' · modo: ' + (A.S.modo || 'sin elegir');
-    }
     else if (cmd === 'caida') { this.close(); UI.hide('ov-start'); Sfx.init(); Caida.desdeAdmin(); }
     else if (cmd === 'close') this.close();
   }
@@ -133,7 +124,7 @@ const Main = {
     Save.load();
     $('#start-title').textContent = CONFIG.TITULO; $('#start-sub').textContent = CONFIG.SUBTITULO; document.title = '🎁 ' + CONFIG.TITULO;
     if (Caida.esPrueba()) Caida.prepararPrueba();          // index.html?prueba=caida
-    G.init(); Input.init(); Paint.init(); Admin.init(); Visor.init(); Adviento.init();
+    G.init(); Input.init(); Paint.init(); Admin.init(); Visor.init();
     // Pide al navegador que no borre su progreso aunque le falte espacio
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
     // Botón para apagar o prender la música (se recuerda)
@@ -154,7 +145,7 @@ const Main = {
     $('#btn-start').addEventListener('click', () => {
       Sfx.init(); Sfx.unlock(); UI.hide('ov-start');
       if (Caida.prueba) { G.go('lobby'); return; }          // prueba de La caída: directo al lobby, sin intro ni avisos
-      Despertar.preparar(); this.route(); Adviento.avisar();
+      Despertar.preparar(); this.route();
     });
     // Mascotas
     const setTool = t => { Ep1.tool = t; $('#tool-caress').classList.toggle('on', t === 'caress'); $('#tool-feed').classList.toggle('on', t === 'feed'); Sfx.click(); };

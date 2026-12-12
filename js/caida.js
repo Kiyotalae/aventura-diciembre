@@ -41,17 +41,22 @@ const Caida = {
     if (b) b.textContent = '▶ Empezar prueba';
   },
 
-  // Al cerrar la Carta de Adviento que sale después del cofre
+  // Al cerrar el Cofre del 24 (dentro de un fundido a negro)
   despuesDelCofre() {
     if ((this.prueba || this.ACTIVA_EN_JUEGO) && !this.vista() && window.gsap) this.iniciar();
-    else Ep1.showCountdown();
+    else { Ep1.buildSafe(); G.teleport(0, 0.3, 11); Ep1.showCountdown(); }      // como siempre
   },
-  // Botón del Panel Admin: se ve las veces que se quiera
+  // Botón del Panel Admin: se ve las veces que se quiera. Siempre empieza en el lobby flotante
+  // (como antes de abrir el cofre, sin el mundo de abajo), que es de donde ella cae.
   desdeAdmin() {
     if (!window.gsap) { UI.toast('No cargó GSAP'); return; }
     if (this.activa) return;
-    if (G.modeName !== 'lobby' || !G.player) { G.go('lobby'); setTimeout(() => this.iniciar(), 650); }
-    else { if (Ep1.cdTimer || G.cam.override) Ep1.hideCountdown(); UI.fade(() => this.iniciar()); }
+    if (Ep1.cdTimer) Ep1.hideCountdown();
+    UI.fade(() => {
+      const S = Save.data.ep1, abierto = S.chestOpened;
+      S.chestOpened = false; G.setMode('lobby', {}); S.chestOpened = abierto;
+      this.iniciar();
+    });
   },
 
   /* ------------------------------------------------------- arranque */
@@ -63,14 +68,14 @@ const Caida = {
     UI.hideAll();
     document.body.classList.add('cinematica');
     const ov = $('#caida'); ov.classList.add('on'); requestAnimationFrame(() => ov.classList.add('cine'));
-    Ep1.buildSafe();                                // por si se ve desde el admin antes de abrir el cofre
-    Ep1.lidOpen = true;
+    Ep1.lidOpen = true;                             // el lobby sigue flotando: el mundo de abajo aparece al caer
 
     this.grp = new THREE.Group(); G.scene.add(this.grp);
     this.piezas = []; this.polvo = []; this.ts = 1; this.fase = 1; this.sonT = 0;
     this.pos = new V3(0, 0, 3.5); this.yaw = 0; this.anda = false; this.aire = false; this.tirada = 0;
     this.S = { shake: 0, grieta: 0, flash: 0, a: 0, ty: 0 };
-    this.armarPiso(); this.armarEscaleras();
+    const T = Ep1.STAIRS; this.yAt = z => (z - T.z0) / (T.z1 - T.z0) * T.h;
+    this.armarPiso();
 
     // Ella la mueve el guion (no la física) y la cámara la mueve cada toma
     p.guion = dt => this.paso(dt);
@@ -95,7 +100,7 @@ const Caida = {
       // Ramitas que salen de cada grieta
       for (let k = 0; k < 2; k++) {
         const r = new THREE.Group(); r.position.z = L * (0.35 + rnd() * 0.5); r.rotation.y = (rnd() - 0.5) * 1.6; c.add(r);
-        const l = 0.4 + rnd() * 0.8, rm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.02, l), gm); rm.position.z = l / 2; r.add(rm); ramas.push(r);
+        const l = 0.4 + rnd() * 0.8, rm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.02, l), gm); rm.position.z = l / 2; r.add(rm); r.scale.z = 0.001; ramas.push(r);
       }
       c.scale.z = 0.001; this.grietas.push({ c, ramas, d: rnd() * 0.35 });
     }
@@ -110,6 +115,19 @@ const Caida = {
       const m = box(0.92, 0.4, 0.92, cols[(i + k + 4) % 4]); m.position.set(B.x + x, -0.115, B.z + z);
       m.rotation.y = (rnd() - 0.5) * 0.3; m.visible = false; g.add(m); this.trozos.push(m);
     }
+  },
+  // Mete todo el lobby flotante (con su hoyo) en un grupo y lo sube al cielo, justo encima de donde
+  // ella se estrella. El cielo, las luces y las partículas se quedan donde están.
+  ALTO: 93,
+  subirLobby() {
+    const sc = G.scene, p = G.player, cielo = this.cielo = new THREE.Group();
+    sc.children.slice().forEach(o => {
+      if (o.isLight || o.isPoints || o === p.group || o === G.shadow || o === this.grp) return;
+      const gp = o.geometry && o.geometry.parameters; if (gp && gp.radius > 150) return;      // cúpula del cielo
+      cielo.add(o);
+    });
+    cielo.position.set(Ep1.STAIRS.x - this.B.x, this.ALTO, 41 - this.B.z);
+    sc.add(cielo);
   },
   // Escaleras intactas propias (escalones sueltos que se pueden romper); las del lobby se esconden
   armarEscaleras() {
@@ -162,7 +180,7 @@ const Caida = {
   linea() {
     const S = this.S, B = this.B, T = Ep1.STAIRS, X = { y: 0 };
     const tl = this.tl = gsap.timeline({ onComplete: () => this.terminar() });
-    const cae = { y: 80 }, zImp = 41, yImp = this.yAt(zImp) + 0.25;
+    const cae = { y: 85 }, zImp = 41, yImp = this.yAt(zImp) + 0.25;
 
     // ---------- PARTE 1: el portal y el piso que se rompe
     tl.call(() => { Sfx.gen(); }, null, 0.3);
@@ -181,7 +199,10 @@ const Caida = {
     // ---------- PARTE 2: la caída
     const t0 = 9.4;
     tl.call(() => {
-      this.temblando = false; S.shake = 0; this.fase = 2; this.grietas.forEach(g => g.c.visible = false); this.hoyo.visible = false;
+      this.temblando = false; S.shake = 0; this.fase = 2;
+      // El lobby flotante se queda allá arriba (con el hoyo justo encima de las escaleras) y abajo aparece el mundo
+      this.subirLobby(); Ep1.buildSafe(); this.armarEscaleras();
+      this.grietas.forEach(g => g.c.visible = false); this.hoyo.visible = false; this.trozos.forEach(m => m.visible = false);
       this.pos.set(T.x, cae.y, zImp); this.yaw = Math.PI * 0.5; this.aire = true; this.toma = this.tomas.caidaLado; this.viento = true;
     }, null, t0);
     tl.to(S, { flash: 0, duration: 0.6, ease: 'power1.out' }, t0 + 0.05);
