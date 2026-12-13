@@ -48,7 +48,7 @@ const Cielo = {
       if (this.pinch && ids.length >= 2) { const a = this.ptrs[ids[0]], b = this.ptrs[ids[1]]; this.setZoom(this.pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / Math.max(20, this.pinch.d)); return; }
       if (this.phase !== 'cards') return;
       if (this.held) { if (this.zoom > 1.02) { const u = 2 * Math.tan(G.camera.fov * Math.PI / 360) / innerHeight; this.pan.x += dx * u; this.pan.y -= dy * u; this.clampPan(); } }
-      else { this.yaw = clamp(this.yaw - dx * 0.004, -1.35, 1.35); this.pitch = clamp(this.pitch + dy * 0.004, -0.15, 1.0); }
+      else { const s = e.pointerType === 'mouse' ? 0.005 : 0.0075; this.yawT = clamp(this.yawT - dx * s, -2.6, 2.6); this.pitchT = clamp(this.pitchT + dy * s, -0.7, 1.4); }
     });
     const up = e => {
       const p = this.ptrs[e.pointerId]; if (!p) return; delete this.ptrs[e.pointerId];
@@ -85,7 +85,7 @@ const Cielo = {
     // La cámara entra a la escena para poder llevar "pegadas" las manos y la carta
     this.clearCam(); G.scene.add(G.camera); G.camera.rotation.set(0, 0, 0);
     G.cam.override = cam => this.camera(cam);
-    Object.assign(this, { phase: 'cards', yaw: 0, pitch: 0.3, read: 0, held: null, zoom: 1, pan: { x: 0, y: 0 }, ptrs: {}, pinch: null, t: 0, veil: 0, veilTo: 0, veilCol: '0,0,0', dust: [], rise: [], av: null, avZ: 0, shake: 0, camP: null, camL: null, luz: null, chispas: null, step: 0,
+    Object.assign(this, { phase: 'cards', yaw: 0, pitch: 0.3, yawT: 0, pitchT: 0.3, read: 0, held: null, zoom: 1, pan: { x: 0, y: 0 }, ptrs: {}, pinch: null, t: 0, veil: 0, veilTo: 0, veilCol: '0,0,0', dust: [], rise: [], av: null, avZ: 0, shake: 0, camP: null, camL: null, luz: null, chispas: null, step: 0,
       pages: [], back: [], big: null, wallT: -1, openT: -1, storm: 0, bolts: [], ono: [], swirl: [], fails: 0, adv: false, fig: null, flash: 0, ended: false,
       finalShown: false, finIdx: -1, chatN: 0, rn: 0, avX: 0, camX: 0, face: Math.PI, walk: false, walkK: 0, moving: 0, caption: null, glows: [], flows: [], pound: 0, whyDone: false, door: null });
     this.wall = (Save.data.ep2.muro || []).slice(0, 40);
@@ -116,6 +116,7 @@ const Cielo = {
   camera(cam) {
     if (this.phase === 'cards') {
       cam.position.set(0, 1.6, 0);
+      this.yaw = lerp(this.yaw, this.yawT, 0.22); this.pitch = lerp(this.pitch, this.pitchT, 0.22);      // giro suave
       const cp = Math.cos(this.pitch); cam.lookAt(-Math.sin(this.yaw) * cp * 10, 1.6 + Math.sin(this.pitch) * 10, -Math.cos(this.yaw) * cp * 10);
       return;
     }

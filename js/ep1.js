@@ -537,7 +537,7 @@ const Ep1 = {
     if (this.safe) Barrios.update(dt, t); else { GuatemalaWorldSync.cafe = 0; GuatemalaWorldSync.jardin = 0; }
     // Junto a las escaleras ya no hay nada alrededor: solo nubes, las escaleras y ella
     const enCine = typeof Caida !== "undefined" && Caida.activa;              // en La caída se ve todo el mundo
-    const kcObj = this.safe && !enCine ? clamp((Math.min(-8 - p.pos.x, p.pos.z - 10) + 9) / 12, 0, 1) : 0;
+    const kcObj = this.safe && !enCine && !Cuadrilla.on ? clamp((Math.min(-8 - p.pos.x, p.pos.z - 10) + 9) / 12, 0, 1) : 0;
     if (enCine) this.kCielo = 0;
     this.kCielo = lerp(this.kCielo || 0, kcObj, Math.min(1, dt * 1.4));
     GuatemalaWorldSync.cielo = this.kCielo * this.kCielo * (3 - 2 * this.kCielo);
@@ -613,6 +613,7 @@ const Ep1 = {
     G.player.group.visible = false; if (this.follower) this.follower.grp.visible = false;
     const y = this.petY;
     G.cam.override = cam => {
+      G.player.group.visible = false;
       const hf = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect), dist = clamp(3.9 / Math.tan(hf), 6.5, 16);
       const row = this.ISL.pets.d + 2, c = PT('pets', row - dist), l = PT('pets', row), port = cam.aspect < 1;
       const cp = new V3(c.x, y + (port ? 4.2 : 2.2), c.z), lk = new V3(l.x, y + (port ? -1.4 : 0.5), l.z);

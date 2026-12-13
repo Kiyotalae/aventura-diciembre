@@ -148,6 +148,13 @@ const GatoRugby = {
     if (tipo === 'martillo') { const m = this.martillo(); m.position.set(0, -0.12, -0.06); m.rotation.x = -Math.PI / 2; H.manoD.add(m); U.herr = m; }
     else if (tipo === 'caja') { const k = this.caja(); k.position.set(0, -0.12, -0.04); k.rotation.y = Math.PI / 2; H.manoD.add(k); U.herr = k; }
     else if (tipo === 'llave') this.darLlave(g);
+    else if (tipo === 'lampara') {
+      // Linterna grande de obra: alumbra al helicóptero (el haz lo pone la Cuadrilla)
+      const l = new THREE.Group(); put(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.7, 10), mat(0x2b2b30)), 0, 0.1, 0, l);
+      put(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.16, 0.3, 12), mat(0xffc21a)), 0, 0.55, 0, l);
+      const luz = put(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.04, 12), new THREE.MeshBasicMaterial({ color: 0xfff3c0 })), 0, 0.71, 0, l);
+      l.position.set(0, -0.12, -0.06); l.rotation.x = Math.PI; H.manoD.add(l); U.herr = l; U.luz = luz;
+    }
     // Plano y tabla (escondidos hasta que hagan esa acción)
     const pl = this.plano(); pl.position.set(0, 0.35, -1.0); pl.rotation.x = -0.9; pl.visible = false; H.torso.add(pl); U.plano = pl;
     const tb = this.tabla(); tb.position.set(0, 1.55, -0.1); tb.rotation.set(0, 0.25, 0.08); tb.visible = false; H.torso.add(tb); U.tabla = tb;
@@ -174,6 +181,11 @@ const GatoRugby = {
     const k = U.k; U.w += dt * (2 + 7.5 * k);
     const s = Math.sin(U.w), s2 = Math.sin(U.w * 2);
     acc = acc || 'herr';
+    // Al cambiar de acción, los huesos pasan de una pose a otra en un ratito (sin tirones)
+    const HM = U.hm || (U.hm = [H.brazoI, H.antebrazoI, H.brazoD, H.antebrazoD, H.manoD, H.cabeza, H.musloD, H.musloI, H.piernaD, H.piernaI]);
+    if (U.acc0 !== acc) { U.mz = U.acc0 == null ? 0 : 0.28; U.acc0 = acc; }
+    if (U.mz > 0) HM.forEach((h, i) => { const a = U.prev || (U.prev = []); (a[i] || (a[i] = new THREE.Vector3())).set(h.rotation.x, h.rotation.y, h.rotation.z); });
+    let salto = 0, cabX = null, cabY = null;
     // Piernas
     if (acc === 'piloto') {
       H.musloD.rotation.x = H.musloI.rotation.x = 1.45; H.piernaD.rotation.x = H.piernaI.rotation.x = -1.35; H.pieD.rotation.x = H.pieI.rotation.x = 0;
@@ -208,6 +220,34 @@ const GatoRugby = {
       BI.set(1.05, 0, 0.25); AI.set(0.55, 0, 0); BD.set(1.05, 0, -0.25); AD.set(0.55, 0, 0);
     } else if (acc === 'tabla') {
       BI.set(2.75, 0, -0.1); AI.set(0.3, 0, 0); BD.set(2.75, 0, 0.1); AD.set(0.3, 0, 0);
+    } else if (acc === 'carga') {
+      BI.set(2.75, 0, -0.1); AI.set(0.3, 0, 0); BD.set(2.75, 0, 0.1); AD.set(0.3, 0, 0);
+    } else if (acc === 'mira') {
+      BI.set(0.1, 0, -0.1); BD.set(0.15, 0, 0.1); cabX = -0.55; cabY = Math.sin(t * 0.8) * 0.15;
+    } else if (acc === 'senala') {
+      // Le hace señas al helicóptero: la lámpara arriba y la otra mano "bájale, bájale"
+      BD.set(2.15 + Math.sin(t * 1.6) * 0.08, 0, 0.1); AD.set(0.15, 0, 0);
+      BI.set(1.75 + Math.sin(t * 5) * 0.55, 0, -0.35); AI.set(0.3, 0, 0); cabX = -0.4;
+    } else if (acc === 'grita') {
+      // ¡NOOO! Manos a la cabeza
+      BI.set(2.55 + Math.sin(t * 17) * 0.06, 0, -0.35); AI.set(1.0, 0, 0); BD.set(2.55 + Math.cos(t * 17) * 0.06, 0, 0.35); AD.set(1.0, 0, 0); cabX = -0.2; torsoX = -0.08;
+    } else if (acc === 'soba') {
+      // Se soba el chipote con una mano, mareado
+      BI.set(2.6, 0, -0.4 + Math.sin(t * 7) * 0.1); AI.set(1.1 + Math.cos(t * 7) * 0.15, 0, 0); BD.set(0.2, 0, 0.15); AD.set(0.2, 0, 0);
+      cabX = 0.18; cabY = Math.sin(t * 2.2) * 0.25; torsoX = 0.12 + Math.sin(t * 2.2) * 0.06;
+    } else if (acc === 'puno') {
+      // Le reclama al piloto con el puño
+      BI.set(0.5, 0, -0.35); AI.set(0.8, 0, 0); BD.set(2.2 + Math.sin(t * 15) * 0.35, 0, 0.1); AD.set(0.7, 0, 0); cabX = -0.5; torsoX = -0.05;
+    } else if (acc === 'festeja') {
+      const b = Math.abs(Math.sin(t * 6.5)); salto = b * 1.1;
+      BI.set(2.85 - b * 0.4, 0, -0.35); AI.set(0.1, 0, 0); BD.set(2.85 - b * 0.4, 0, 0.35); AD.set(0.1, 0, 0); cabX = -0.25;
+    } else if (acc === 'saluda') {
+      BI.set(2.7, 0, -0.25 + Math.sin(t * 10) * 0.3); AI.set(0.25, 0, 0); BD.set(0.15, 0, 0.1); cabX = -0.2;
+    } else if (acc === 'habla') {
+      BI.set(0.9 + Math.sin(t * 3.1) * 0.45, 0, -0.2); AI.set(0.8 + Math.sin(t * 4.3) * 0.25, 0, 0); BD.set(0.35 + Math.sin(t * 2.3 + 1) * 0.25, 0, 0.15); AD.set(0.4, 0, 0);
+      cabX = Math.sin(t * 3.4) * 0.1; cabY = Math.sin(t * 1.1) * 0.2;
+    } else if (acc === 'cafe') {
+      const b = Math.max(0, Math.sin(t * 0.9)); BI.set(1.1 + b * 0.7, 0, 0.15); AI.set(0.9 + b * 0.7, 0, 0); BD.set(0.1, 0, 0.12); cabX = -0.15 * b;
     } else if (acc === 'agacha') {
       BI.set(1.0, 0, 0); AI.set(0.2, 0, 0); BD.set(1.0, 0, 0); AD.set(0.2, 0, 0); torsoX = 0.6; bajar = 0.18;
     } else if (acc === 'piloto') {
@@ -219,13 +259,18 @@ const GatoRugby = {
     } else {
       BD.set(-s * 0.5 * k + 0.1, 0, 0.06); AD.set((0.15 + Math.max(0, -s) * 0.35) * k, 0, 0);
     }
-    // Cuerpo: rebote suave, giro de cadera y la cabeza que se mece
-    H.raiz.position.y = A.raiz[1] + Math.abs(s2) * 0.06 * k + Math.sin(t * 2) * 0.01 * (1 - k) - bajar * 3;
+    // Cuerpo: sin rebote al caminar; giro de cadera y la cabeza que se mece
+    H.raiz.position.y = A.raiz[1] + Math.sin(t * 2) * 0.01 * (1 - k) - bajar * 3 + salto;
     H.raiz.rotation.y = s * 0.08 * k; H.torso.rotation.y = -s * 0.12 * k;
     H.torso.rotation.x = lerp(H.torso.rotation.x, torsoX, Math.min(1, dt * 10));
     H.cabeza.rotation.z = Math.sin(U.w) * 0.06 * k + Math.sin(t * 1.1) * 0.05 * (1 - k);
     H.cabeza.rotation.x = acc === 'planos' ? 0.3 + Math.sin(t * 1.4) * 0.08 : acc === 'rasca' ? -0.15 : -0.05 * k;
     H.cabeza.rotation.y = acc === 'planos' || acc === 'rasca' ? Math.sin(t * 0.9) * 0.25 : 0;
+    if (cabX != null) H.cabeza.rotation.x = cabX; if (cabY != null) H.cabeza.rotation.y = cabY;
+    if (U.mz > 0) {
+      const q = clamp(dt / U.mz, 0, 1); U.mz -= dt;
+      HM.forEach((h, i) => { const a = U.prev[i]; h.rotation.set(lerp(a.x, h.rotation.x, q), lerp(a.y, h.rotation.y, q), lerp(a.z, h.rotation.z, q)); });
+    }
     return golpe;
   },
   // Punto (en el mundo) donde pega la herramienta, para las chispas
@@ -339,73 +384,3 @@ const GatoRugby = {
   }
 };
 
-/* =====================================================================
-   🚧 CUADRILLA: después de La caída se quedan para siempre "arreglando"
-   las escaleras (sin terminar nunca). Dos gatos en el piso cambiando de
-   acción y el helicóptero moviendo un escalón con el cable.
-   ===================================================================== */
-const Cuadrilla = {
-  on: false,
-  montar(T, padre) {
-    this.on = false; this.escena = G.scene; this.T = T; this.padre = padre;
-    GatoRugby.cargar().then(() => { if (G.scene === this.escena && G.modeName === 'lobby') this.armar(); }).catch(() => { });
-  },
-  armar() {
-    const T = this.T, P = this.padre, x = T.x;
-    // Zona de trabajo: al pie de las escaleras rotas, con tablas apiladas y la caja abierta
-    this.puntos = { a: new V3(x + 1.6, 0, 22.5), b: new V3(x - 1.4, 0, 24), pila: new V3(x + 4.6, 0, 19.5), plano: new V3(x - 3.6, 0, 20.5) };
-    for (let i = 0; i < 5; i++) { const t = GatoRugby.tabla(); t.position.set(this.puntos.pila.x + (i % 2) * 0.1, 0.07 + i * 0.12, this.puntos.pila.z); t.rotation.y = 0.2 + (i % 2) * 0.12; P.add(t); }
-    const caja = GatoRugby.caja(); caja.scale.setScalar(0.275); caja.position.set(x + 0.1, 0.22, 21.6); caja.rotation.y = 0.6; P.add(caja);
-    const l = GatoRugby.letrero(); l.position.set(x + 2.6, 0, 15.6); l.rotation.y = Math.PI + 0.3; P.add(l);
-    const mk = (tipo, pos, acciones) => {
-      const g = GatoRugby.crear(tipo); if (!g) return null;
-      g.position.copy(pos); g.rotation.y = Math.PI; P.add(g);
-      return { g, base: pos.clone(), acciones, acc: acciones[0], t: 3 + Math.random() * 4, fase: 'quieto' };
-    };
-    this.gatos = [mk('martillo', this.puntos.a, ['martilla', 'tabla', 'martilla', 'planos', 'rasca']), mk('llave', this.puntos.b, ['llave', 'rasca', 'llave', 'tabla', 'planos'])].filter(Boolean);
-    // Helicóptero: vuela despacio sobre el hueco moviendo un escalón colgado del cable
-    const h = this.heli = GatoRugby.helicoptero(true); h.position.set(x + 7, 26, 40); P.add(h);
-    const esc = box(5.2, 0.5, 1, 0x8d8b98); esc.position.y = -0.5; h.userData.gancho.add(esc); h.userData.cable(9);
-    this.heliT = 0; this.on = true;
-  },
-  update(dt) {
-    if (!this.on || G.scene !== this.escena) return;
-    const T = this.T;
-    // Helicóptero: ochos lentos sobre el hueco, el escalón se columpia
-    const h = this.heli; this.heliT += dt;
-    const a = this.heliT * 0.16;
-    h.position.set(T.x + Math.sin(a) * 7, 25 + Math.sin(a * 2.3) * 1.5, 41 + Math.sin(a * 2) * 9);
-    h.rotation.y = Math.atan2(Math.cos(a) * 7, Math.cos(a * 2) * 18);
-    h.rotation.z = Math.cos(a) * 0.08;
-    h.userData.cable(9 + Math.sin(this.heliT * 0.5) * 2);
-    h.userData.gancho.rotation.x = Math.sin(this.heliT * 1.3) * 0.18; h.userData.gancho.rotation.z = Math.sin(this.heliT * 0.9) * 0.12;
-    GatoRugby.girarHelices(h, dt);
-    // Gatos: cambian de acción cada tanto (nunca terminan)
-    this.gatos.forEach(q => {
-      const g = q.g, U = g.userData;
-      q.t -= dt;
-      if (q.t <= 0 && q.fase === 'quieto') this.siguiente(q);
-      const golpe = GatoRugby.animar(g, dt, U.vel || 0, q.fase === 'camina' ? (q.acc === 'tabla' ? 'tabla' : 'herr') : q.acc);
-      if (golpe) this.chispas(g);
-    });
-  },
-  siguiente(q) {
-    const i = (q.acciones.indexOf(q.acc) + 1) % q.acciones.length; q.acc = q.acciones[i];
-    const g = q.g, P = this.puntos;
-    if (q.acc === 'tabla') {
-      // Va por una tabla a la pila y regresa cargándola
-      q.fase = 'camina'; q.acc = 'herr'; q.vuelve = false;
-      GatoRugby.caminar(g, P.pila, 1.6, () => { q.acc = 'tabla'; GatoRugby.caminar(g, q.base, 1.3, () => { g.rotation.y = Math.PI; q.fase = 'quieto'; q.t = 2.5; }); });
-      return;
-    }
-    if (q.acc === 'planos') { q.fase = 'camina'; GatoRugby.caminar(g, P.plano, 1.6, () => { g.rotation.y = Math.PI * 0.75; q.acc = 'planos'; q.fase = 'quieto'; q.t = 5; q.vuelve = true; }); q.acc = 'herr'; return; }
-    if (q.vuelve) { q.vuelve = false; q.fase = 'camina'; const acc = q.acc; q.acc = 'herr'; GatoRugby.caminar(g, q.base, 1.6, () => { g.rotation.y = Math.PI; q.acc = acc; q.fase = 'quieto'; q.t = 6 + Math.random() * 3; }); return; }
-    q.t = q.acc === 'rasca' ? 3 : 6 + Math.random() * 4;
-  },
-  chispas(g) {
-    const p = GatoRugby.puntaHerr(g);
-    G.sparks(p, 0xffd25a, 7, 3);
-    const d = G.player ? G.player.pos.distanceTo(g.position) : 99;
-    if (d < 22) Sfx.tone(1500 + Math.random() * 400, 0.06, 'square', 0.05 * (1 - d / 22));
-  }
-};

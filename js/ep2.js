@@ -90,7 +90,7 @@ const Hunt = {
     const p = G.spawnPlayer('hunter', 0, 0.1, 27);
     p.speed = this.SPEED; p.canJump = false;
     this.plight = new THREE.PointLight(0xffa0b0, 1.9, 26); this.plight.position.set(0, 3.2, 0); p.group.add(this.plight);
-    G.cam.yaw = 0; G.cam.pitch = 0.8; G.cam.dist = 12.5; G.cam.minPitch = 0.3;
+    G.cam.yaw = 0; G.cam.pitch = 0.8; G.cam.dist = 12.5;
 
     this.bots = [];
     this.BOTS.slice(S.sacrifices).forEach((b, i) => {

@@ -226,7 +226,7 @@ const Input = {
         joy.style.display = 'block'; joy.style.left = this.jx + 'px'; joy.style.top = this.jy + 'px';
         knob.style.transform = 'translate(0,0)';
       } else if (this.lookId === null) {
-        this.lookId = e.pointerId; this.lastX = e.clientX; this.lastY = e.clientY;
+        this.lookId = e.pointerId; this.lastX = e.clientX; this.lastY = e.clientY; this.dedo = e.pointerType !== 'mouse'; G.cam.vy = G.cam.vp = 0;
       } else if (this.pinchId == null) {
         // Segundo dedo en la zona de cámara: pellizco para acercar o alejar
         this.pinchId = e.pointerId; this.px = e.clientX; this.py = e.clientY;
@@ -289,9 +289,14 @@ const Input = {
     }, { passive: false });
     ['zoom-mas', 'zoom-menos'].forEach((id, i) => $('#' + id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); Sfx.click(); this.setZoom((G.cam.zoom || 1) * (i ? 1.25 : 0.8)); }));
   },
-  setZoom(z) { G.cam.zoom = clamp(z, 0.3, 2.4); },
+  // De muy cerquita (0.1 = sus propios ojos, primera persona) a un poco más lejos que lo normal
+  setZoom(z) {
+    const a = G.cam.zoom || 1;
+    if (a <= 0.1 && z > a) z = Math.max(z, 0.2); else if (z < 0.17) z = 0.1;
+    G.cam.zoom = clamp(z, 0.1, 1.7);
+  },
   reset() {
-    this.keys = {}; this.mx = this.my = 0; this.joyId = null; this.lookId = null; this.pinchId = null; this.lx = this.ly = 0;
+    this.keys = {}; this.mx = this.my = 0; this.joyId = null; this.lookId = null; G.cam.py = G.cam.pp = G.cam.vy = G.cam.vp = 0; this.pinchId = null; this.lx = this.ly = 0;
     $('#joy').style.display = 'none';
   },
   getMove() {
@@ -411,10 +416,21 @@ function makeAvatar(style, tint) {
   g.userData.parts = parts; g.userData.wt = 0;
   return g;
 }
+// Pone la pose; cuando cambia de estado (caminar → saltar → caer → quieta) la mezcla unos instantes para que no dé tirones
+function posar(U, m, pose, id, dt) {
+  if (U.estado !== id) { U.mezcla = U.estado == null ? 0 : 0.2; U.estado = id; }
+  if (U.mezcla > 0) { const k = clamp(dt / U.mezcla, 0, 1); U.mezcla -= dt; Avatar3D.pose(m, pose, k); } else Avatar3D.pose(m, pose);
+}
 function animAvatar(g, dt, moving, air, rate) {
   const U = g.userData, P = U.parts, m = U.model;
   U.wt += dt * (moving ? (rate || 11) : 0);
   const s = moving ? Math.sin(U.wt) * 0.9 : 0;
+  if (m && U.forzar) {
+    // Una cinemática le pone la pose (cayendo, colgada, tirada…): U.forzar = { id, pose(t) }
+    U.it = (U.it || 0) + dt; U.wasAir = false; U.land = 0; U.py = g.position.y;
+    if (U.ms) m.scale.copy(U.ms); m.position.y = 0; m.rotation.set(0, m.rotation.y, 0);
+    posar(U, m, U.forzar.pose(U.it), U.forzar.id, dt); return;
+  }
   if (m) {
     // Su modelo real, articulado. Estados: quieta (respira, mira a los lados y a veces saluda),
     // caminando (se inclina en las curvas, cabecea), subiendo (brazos arriba, rodilla recogida),
@@ -442,15 +458,15 @@ function animAvatar(g, dt, moving, air, rate) {
       const sube = clamp(vy / 8, -1, 1), ag = Math.sin(U.it * 16) * 0.35 * Math.max(0, -sube);
       m.position.y = 0; m.rotation.x = lerp(m.rotation.x, sube > 0 ? -0.12 : 0.08, k); m.rotation.z = lerp(m.rotation.z, 0, k);
       pose = sube > 0
-        ? { armA: 2.6, armB: 2.2, armAz: -0.25, armBz: 0.25, legA: 0.95, legA2: -1.35, legB: -0.25, legB2: -0.35, head: -0.15 }
-        : { armA: 0.7 + ag, armB: 0.7 - ag, armAz: -1.25 - ag, armBz: 1.25 - ag, armA2: 0.4, armB2: 0.4, legA: 0.35 + ag * 0.6, legA2: -0.6, legB: -0.2 - ag * 0.6, legB2: -0.5, head: 0.12 };
+        ? { armA: 2.5, armB: 2.1, armAz: 0.3, armBz: -0.3, armA2: 0.35, armB2: 0.5, legA: 0.95, legA2: -1.35, legB: -0.25, legB2: -0.35, head: -0.15 }
+        : { armA: 0.35 + ag, armB: 0.35 - ag, armAz: 1.35 + ag, armBz: -1.35 + ag, armA2: 0.4, armB2: 0.4, legA: 0.35 + ag * 0.6, legA2: -0.6, legB: -0.2 - ag * 0.6, legB2: -0.5, head: 0.12 };
     } else if (U.mv > 0.05) {
       const b = U.mv, ar = U.arranque;
       m.position.y = Math.abs(s) * 0.05 * b - sq * 0.08;
       m.rotation.x = lerp(m.rotation.x, 0.09 * b + ar * 0.12, k); m.rotation.z = lerp(m.rotation.z, U.lean, k);
       pose = {
         legA: s * b - L * 0.4, legB: -s * b - L * 0.4, legA2: -Math.max(0, -s) * 1.2 * b - L * 0.8, legB2: -Math.max(0, s) * 1.2 * b - L * 0.8,
-        armA: -s * 0.85 * b + L * 0.4, armB: s * 0.85 * b + L * 0.4, armAz: -0.08, armBz: 0.08,
+        armA: -s * 0.85 * b + L * 0.4, armB: s * 0.85 * b + L * 0.4, armAz: 0.03, armBz: -0.03,
         armA2: 0.25 + Math.max(0, -s) * 0.55, armB2: 0.25 + Math.max(0, s) * 0.55,
         head: Math.sin(U.wt * 2) * 0.05 - 0.04, heady: -U.lean * 0.8
       };
@@ -459,13 +475,13 @@ function animAvatar(g, dt, moving, air, rate) {
       const t = U.it, ciclo = t % 11, resp = Math.sin(t * 2.2);
       m.position.y = resp * 0.012 - sq * 0.08; m.rotation.x = lerp(m.rotation.x, 0, k); m.rotation.z = lerp(m.rotation.z, Math.sin(t * 0.7) * 0.025, k);
       const mira = Math.sin(t * 0.45) * 0.45 * clamp(Math.sin(t * 0.21) * 2, 0, 1);
-      pose = { armAz: -0.06 - resp * 0.03, armBz: 0.06 + resp * 0.03, armA2: 0.12, armB2: 0.12, legA2: -L * 0.9, legB2: -L * 0.9, legA: L * 0.45, legB: L * 0.45, armA: L * 0.5, armB: L * 0.5, heady: mira, head: resp * 0.02 };
+      pose = { armAz: 0.02 + resp * 0.025, armBz: -0.02 - resp * 0.025, armA2: 0.12, armB2: 0.12, legA2: -L * 0.9, legB2: -L * 0.9, legA: L * 0.45, legB: L * 0.45, armA: L * 0.5, armB: L * 0.5, heady: mira, head: resp * 0.02 };
       if (ciclo > 6.5 && ciclo < 8.3) {                 // saludito
         const w = Math.sin((ciclo - 6.5) / 1.8 * Math.PI);
-        pose.armB = 2.9 * w; pose.armBz = 0.35 * w + Math.sin(t * 13) * 0.35 * w; pose.armB2 = 0.5 * w; pose.heady = 0.15 * w;
+        pose.armB = 2.7 * w; pose.armBz = -0.45 * w + Math.sin(t * 13) * 0.28 * w; pose.armB2 = 0.35 * w; pose.heady = 0.15 * w;
       } else if (ciclo > 9.2 && ciclo < 10.8) {         // estirarse
         const w = Math.sin((ciclo - 9.2) / 1.6 * Math.PI);
-        pose.armA = pose.armB = 3.0 * w; pose.armAz = -0.3 * w; pose.armBz = 0.3 * w; pose.head = -0.25 * w; m.position.y += w * 0.04;
+        pose.armA = pose.armB = 2.85 * w; pose.armAz = 0.28 * w; pose.armBz = -0.28 * w; pose.head = 0.22 * w; m.position.y += w * 0.04;
       }
     }
     // Agachada armando un muñeco de nieve: rodillas dobladas y manos que palmean la nieve
@@ -478,10 +494,10 @@ function animAvatar(g, dt, moving, air, rate) {
     if (U.tiro > 0) {
       U.tiro = Math.max(0, U.tiro - dt * 3.2); const a = 1 - U.tiro, base = pose.armB || 0;
       pose.armB = a < 0.3 ? lerp(base, 3.1, a / 0.3) : a < 0.55 ? lerp(3.1, 0.4, (a - 0.3) / 0.25) : lerp(0.4, base, (a - 0.55) / 0.45);
-      pose.armBz = 0.35; pose.armB2 = a < 0.3 ? 1.2 : 0.2; pose.heady = (pose.heady || 0) - 0.15;
+      pose.armBz = -0.12; pose.armB2 = a < 0.3 ? 1.2 : 0.2; pose.heady = (pose.heady || 0) - 0.15;
       m.rotation.x = lerp(m.rotation.x, a < 0.3 ? -0.08 : a < 0.6 ? 0.22 : 0.05, k * 1.5);
     }
-    Avatar3D.pose(m, pose);
+    posar(U, m, pose, air ? (U.py != null && vy > 0 ? 'sube' : 'baja') : moving ? 'anda' : 'quieta', dt);
     return;
   }
   if (air) { P.armL.rotation.x = P.armR.rotation.x = -2.7; P.legL.rotation.x = 0.45; P.legR.rotation.x = -0.35; }
@@ -615,7 +631,8 @@ const G = {
   modes: {}, mode: null, modeName: '',
   colliders: [], movers: [], interactables: [], particles: [], fireworks: [],
   player: null, shadow: null, near: null, busy: false,
-  cam: { yaw: 0, pitch: 0.38, dist: 9, ty: 1.5, minPitch: -0.15, override: null },
+  // yaw/pitch = hacia dónde se mira; py/pp = giro que falta por aplicar (suavizado); vy/vp = inercia al soltar
+  cam: { yaw: 0, pitch: 0.38, dist: 9, ty: 1.5, minPitch: -1.3, override: null, zoom: 1, zs: 1, py: 0, pp: 0, vy: 0, vp: 0, fp: false, f: null, suelo: 0 },
   texCache: {}, sparkMats: {}, sparkGeo: null,
 
   init() {
@@ -653,7 +670,9 @@ const G = {
     });
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(bg);
     this.colliders = []; this.movers = []; this.interactables = []; this.particles = []; this.fireworks = []; this.ramps = [];
-    this.player = null; this.near = null; this.busy = false; this.time = 0; this.cam.override = null; this.cam.minPitch = -0.15;
+    this.player = null; this.near = null; this.busy = false; this.time = 0; this.cam.override = null; this.cam.minPitch = -1.3;
+    Object.assign(this.cam, { py: 0, pp: 0, vy: 0, vp: 0, fp: false, f: null, libre: null });
+    if (this._velados) this._velados.clear(); this._tapaS = null;
     this.sparkMats = {}; this.sparkGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.5, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
     this.shadow.rotation.x = -Math.PI / 2; this.shadow.visible = false; this.scene.add(this.shadow);
@@ -767,14 +786,124 @@ const G = {
   },
   updateCamera(dt) {
     const c = this.cam, lk = Input.takeLook();
-    if (c.override) { c.override(this.camera, dt); return; }
-    const p = this.player; if (!p) return;
-    if (!this.busy) { c.yaw -= lk.x * 0.006; c.pitch = clamp(c.pitch + lk.y * 0.005, c.minPitch, 1.35); }
-    c.ty = lerp(c.ty, p.pos.y + (c.head || 1.5), Math.min(1, dt * 8));
-    // Zoom como en Roblox: rueda del ratón, pellizco con dos dedos o los botones ➕ ➖
-    const cp = Math.cos(c.pitch), D = c.dist * (c.zoom || 1);
-    this.camera.position.set(p.pos.x + Math.sin(c.yaw) * cp * D, c.ty + Math.sin(c.pitch) * D, p.pos.z + Math.cos(c.yaw) * cp * D);
-    this.camera.lookAt(p.pos.x, c.ty, p.pos.z);
+    const p = this.player;
+    if (c.override) {
+      if (c.fp && p) { c.fp = false; p.group.visible = true; }
+      if (this._velados && this._velados.size) { this._velados.forEach((v, o) => { o.material = v.orig; }); this._velados.clear(); }
+      c.py = c.pp = c.vy = c.vp = 0; c.f = null; c.override(this.camera, dt); return;
+    }
+    if (!p) return;
+    const ex = r => 1 - Math.exp(-dt * r);
+    if (!this.busy) {
+      // Lo que se arrastra se aplica casi al instante pero sin brincos; al soltar, sigue girando un poquito
+      const sx = Input.dedo ? 0.0115 : 0.0075, sy = Input.dedo ? 0.009 : 0.006;
+      c.py -= lk.x * sx; c.pp += lk.y * sy;
+      const a = c.py * ex(26), b = c.pp * ex(26); c.py -= a; c.pp -= b;
+      c.yaw += a; c.pitch += b;
+      if (Input.lookId != null) { const k = ex(18); c.vy = lerp(c.vy, a / Math.max(dt, 1e-3), k); c.vp = lerp(c.vp, b / Math.max(dt, 1e-3), k); }
+      else { c.yaw += c.vy * dt; c.pitch += c.vp * dt; const fr = Math.exp(-dt * 5.5); c.vy *= fr; c.vp *= fr; }
+      c.pitch = clamp(c.pitch, c.minPitch, 1.45);
+    } else c.py = c.pp = c.vy = c.vp = 0;
+    // Zoom como en Roblox (rueda, pellizco o ➕ ➖): de sus propios ojos a un poco más lejos de lo normal
+    c.zs = lerp(c.zs || 1, c.zoom || 1, ex(11));
+    const fp = (c.zoom || 1) <= 0.1 && c.zs < 0.2;
+    if (fp !== c.fp) { c.fp = fp; p.group.visible = !fp; }
+    if (fp) { p.group.visible = false; this.shadow.visible = false; }
+    // La cámara la sigue con un poquito de suavidad (si la teletransportan, salta con ella)
+    if (!c.f || Math.hypot(c.f.x - p.pos.x, c.f.z - p.pos.z) > 5) c.f = { x: p.pos.x, z: p.pos.z };
+    const kf = fp ? 1 : ex(17); c.f.x = lerp(c.f.x, p.pos.x, kf); c.f.z = lerp(c.f.z, p.pos.z, kf);
+    c.ty = lerp(c.ty, p.pos.y + (c.head || 1.5) * (fp ? 1.07 : 1), ex(fp ? 22 : 10));
+    const P = this._cp || (this._cp = new V3()), M = this._cm || (this._cm = new V3());
+    this.tercera(P, M, c.f.x, c.f.z, dt);
+    this.camera.position.copy(P); this.camera.lookAt(M);
+    if (c.sacude > 0.002) { const k = c.sacude; this.camera.position.x += rand(-k, k); this.camera.position.y += rand(-k, k); c.sacude *= Math.exp(-dt * 6); }
+  },
+  // Posición y mirada de la cámara de siempre (también la usan las cinemáticas para terminar justo ahí)
+  tercera(pos, mira, x, z, dt) {
+    const c = this.cam, p = this.player, cp = Math.cos(c.pitch), sp = Math.sin(c.pitch), dx = Math.sin(c.yaw) * cp, dz = Math.cos(c.yaw) * cp;
+    const D = c.fp ? 0 : Math.max(1.1, c.dist * (dt ? c.zs : c.zoom || 1));
+    if (x == null) { x = p.pos.x; z = p.pos.z; }
+    pos.set(x + dx * D, c.ty + sp * D, z + dz * D);
+    if (c.fp) { pos.x -= dx * 0.12; pos.z -= dz * 0.12; }
+    else {
+      // Al mirar hacia arriba la cámara se queda a ras del piso (no se mete abajo) y la vista sigue subiendo libre
+      const s = this.sueloEn(pos.x, pos.z, p.pos.y) + 0.35 * (c.head || 1.5) / 1.5;
+      c.suelo = dt ? lerp(c.suelo, s, 1 - Math.exp(-dt * 14)) : s;
+      if (pos.y < Math.max(c.suelo, s - 0.2)) pos.y = Math.max(c.suelo, s - 0.2);
+    }
+    if (!c.fp && dt) this.choque(pos, D, dt);
+    mira.set(pos.x - dx * 10, pos.y - sp * 10, pos.z - dz * 10);
+  },
+  // Si algo queda entre ella y la cámara: los adornos (árboles, postes, globos) se vuelven transparentes
+  // y con lo grande (paredes, casas) la cámara se acerca, para no perderla nunca de vista
+  choque(pos, D, dt) {
+    const c = this.cam, p = this.player;
+    if (!this._ray) { this._ray = new THREE.Raycaster(); this._tapa = []; this._tapaT = 0; }
+    this._tapaT -= dt;
+    if (this._tapaT <= 0 || this._tapaS !== this.scene) {
+      this._tapaT = 1.2; this._tapaS = this.scene; const L = this._tapa = [];
+      const ok = o => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+      this.scene.traverse(o => {
+        if (!o.isMesh || o === this.shadow) return;
+        const m = Array.isArray(o.material) ? o.material[0] : o.material;
+        if (!m || m.visible === false || (m.transparent && m.opacity < 0.7) || m.blending === THREE.AdditiveBlending || o.userData.suelo) return;
+        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        const r = o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z);
+        if (r < 0.45 || r > 60) return;
+        let q = o; while (q) { if (q === p.group) return; q = q.parent; }
+        o.userData.radio = r;
+        if (ok(o)) L.push(o);
+      });
+    }
+    const now = this.time;
+    const de = this._de || (this._de = new V3()), dir = this._dd || (this._dd = new V3());
+    de.set(p.pos.x, c.ty, p.pos.z); dir.subVectors(pos, de); const L = dir.length(); if (L < 0.5) return;
+    dir.divideScalar(L); this._ray.set(de, dir); this._ray.far = L; this._ray.near = 0.35;
+    this._ray.far = L + 0.6;
+    const hs = this._ray.intersectObjects(this._tapa, false);
+    let meta = L;
+    for (const h of hs) {
+      if (h.object.userData.radio < 7) {
+        // Todo el adorno (por ejemplo, las capas de un arbolito) se vuelve transparente, no solo el pedazo que tapa
+        const pa = h.object.parent;
+        if (pa && pa !== this.scene && pa.children.length < 90) pa.traverse(o => { if (o.isMesh && !(o.material.blending === THREE.AdditiveBlending)) this.velar(o, now); });
+        this.velar(h.object, now); continue;
+      }
+      if (h.distance < L) { meta = Math.max(1.2, h.distance - 0.35); break; }
+    }
+    c.libre = c.libre == null ? meta : meta < c.libre ? lerp(c.libre, meta, 1 - Math.exp(-dt * 25)) : lerp(c.libre, meta, 1 - Math.exp(-dt * 4));
+    if (c.libre < L - 0.01) pos.copy(de).addScaledVector(dir, c.libre);
+    // Lo que ya no estorba vuelve a ser sólido poco a poco
+    const V = this._velados || (this._velados = new Map());
+    V.forEach((v, o) => {
+      const tapa = now - v.t < 0.25; v.k = lerp(v.k, tapa ? 1 : 0, 1 - Math.exp(-dt * (tapa ? 14 : 5)));
+      v.mats.forEach((m, i) => { m.opacity = lerp(v.op[i], 0.22, v.k); });
+      if (!tapa && v.k < 0.02) { o.material = v.orig; V.delete(o); }
+    });
+  },
+  velar(o, now) {
+    const V = this._velados || (this._velados = new Map());
+    let v = V.get(o);
+    if (!v) {
+      const orig = o.material, arr = Array.isArray(orig) ? orig : [orig];
+      const mats = arr.map(m => { const q = m.clone(); q.transparent = true; q.depthWrite = false; return q; });
+      o.material = Array.isArray(orig) ? mats : mats[0];
+      v = { orig, mats, op: arr.map(m => m.transparent ? m.opacity : 1), k: 0, t: now }; V.set(o, v);
+    }
+    v.t = now;
+  },
+  // Altura del piso (o rampa) en un punto, sin contar lo que quede por encima de ella
+  sueloEn(x, z, y) {
+    let best = y - 3;
+    for (const c of this.colliders) {
+      const m = c.mesh.position, top = m.y + c.hy;
+      if (top > best && top <= y + 0.6 && c.hx > 1.4 && c.hz > 1.4 && Math.abs(x - m.x) < c.hx && Math.abs(z - m.z) < c.hz) best = top;
+    }
+    for (const r of this.ramps) {
+      if (x < r.x0 || x > r.x1 || z < r.z0 || z > r.z1) continue;
+      const top = r.y0 + (z - r.z0) / (r.z1 - r.z0) * (r.y1 - r.y0); if (top > best && top < y + 8) best = top;
+    }
+    return best;
   },
 
   // Texturas y sprites

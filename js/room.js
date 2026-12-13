@@ -345,7 +345,7 @@ const Room = {
     if (Avatar3D.ready) {
       // Su modelo 3D real, renderizado en vivo: gira hacia donde camina y mueve brazos y piernas
       const s = walk ? Math.sin(a.wt) * 0.8 : 0, hug = a.state === 'hug', q = Math.sin(t * 9) * 0.05;
-      const pose = hug ? { armA: 1.25 + q, armB: 1.25 - q, armA2: 1.0, armB2: 1.0, headz: Math.sin(t * 3) * 0.05 }
+      const pose = hug ? Avatar3D.alcanza(Avatar3D.alcanza({ head: -0.18, headz: Math.sin(t * 3) * 0.05 }, 'armA', [-0.1, 0.98 + q * 0.5, 0.4], [-1, -0.8, 0]), 'armB', [0.1, 0.9 - q * 0.5, 0.4], [1, -0.8, 0])
         : walk ? { legA: s, legB: -s, legA2: -Math.max(0, -s) * 1.1, legB2: -Math.max(0, s) * 1.1, armA: -s * 0.8, armB: s * 0.8, armA2: 0.25, armB2: 0.25 }
           : { armA: Math.sin(t * 1.4) * 0.05, armB: -Math.sin(t * 1.4) * 0.05, headz: Math.sin(t * 0.9) * 0.04 };
       Avatar3D.blit(x, a.x, F - (walk ? Math.abs(s) * 3 : 0), this.AH, walk ? a.dir * 1.05 : hug ? a.dir * 0.45 : Math.sin(t * 0.5) * 0.15, 0, pose);
@@ -375,21 +375,32 @@ const Room = {
   // Sentada en el banquito DE ESPALDAS, con brazos y manos maquillándose frente al espejo
   makeupPose(t) {
     // Con el dedo en la nariz: una mano quieta al centro de la cara y la otra abajo
-    if (this.noseT > 0) return { armAz: 0.75, armBz: -0.25, armA2z: 2.5 + Math.sin(t * 3) * 0.04, armB2z: -0.3, legA: 1.5, legB: 1.5, legA2: -1.5, legB2: -1.5, headz: -0.12 + Math.sin(t * 1.3) * 0.03 };
-    return { armAz: 1.1, armBz: -1.1, armA2z: 1.9 + Math.sin(t * 7) * 0.2, armB2z: -1.9 + Math.sin(t * 4.6) * 0.12, legA: 1.5, legB: 1.5, legA2: -1.5, legB2: -1.5, headz: Math.sin(t * 1.3) * 0.05 };
+    const p = { legA: 1.5, legB: 1.5, legA2: -1.5, legB2: -1.5 };
+    if (this.noseT > 0) {
+      p.headz = -0.12 + Math.sin(t * 1.3) * 0.03; p.manoA = [-0.04, 1.47 + Math.sin(t * 3) * 0.008, 0.3]; p.manoB = [0.2, 0.86, 0.3];
+    } else {
+      p.headz = Math.sin(t * 1.3) * 0.05;
+      p.manoA = [-0.24 + Math.cos(t * 7) * 0.035, 1.56 + Math.sin(t * 7) * 0.05, 0.27];                     // brocha en la mejilla
+      p.manoB = [0.25, 1.46 + Math.abs(Math.sin(t * 2.3)) * 0.06, 0.28 + Math.sin(t * 2.3) * 0.03];         // polvo compacto a toquecitos
+    }
+    Avatar3D.alcanza(p, 'armA', p.manoA, [-1, -0.5, 0]); Avatar3D.alcanza(p, 'armB', p.manoB, [1, -0.5, 0]);
+    return p;
   },
   drawMakeup(x, t) {
     const L = Roblox.look, u = this.AH / 140, px = this.VANITY, seat = 404, sy = seat - 44 * u, hy = seat - 66 * u;
     if (Avatar3D.ready) {
       // Modelo real de espaldas, sentado en el banquito, con las manos subiendo a la cara
-      const hg = this.AH, k = Math.sin(t * 7), hx = hg * 0.16, hyy = seat + hg * 0.42 - hg * 0.8;
+      const hg = this.AH, pose = this.makeupPose(t), en = p => Avatar3D.punto(px, seat + hg * 0.42, hg, Math.PI, p), a = en(pose.manoA), b = en(pose.manoB);
       x.save(); x.beginPath(); x.rect(px - 110, 0, 220, seat + 8); x.clip();
-      Avatar3D.blit(x, px, seat + hg * 0.42, hg, Math.PI, 0, this.makeupPose(t));
+      // La brocha y el polvo van justo en sus manos (por detrás de ella, del lado del espejo)
+      if (!(this.noseT > 0)) {
+        x.lineCap = 'round'; x.strokeStyle = '#e9e2ff'; x.lineWidth = 3;
+        x.beginPath(); x.moveTo(a.x + 5, a.y + 5); x.lineTo(a.x - 4, a.y - 9); x.stroke();
+        x.fillStyle = '#ff7fc4'; x.beginPath(); x.arc(a.x - 5, a.y - 11, 4, 0, 7); x.fill();
+        x.fillStyle = '#ff9ccc'; x.beginPath(); x.arc(b.x, b.y - 3, 6, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(b.x, b.y - 3, 3, 0, 7); x.fill();
+      }
+      Avatar3D.blit(x, px, seat + hg * 0.42, hg, Math.PI, 0, pose);
       x.restore();
-      x.lineCap = 'round'; x.strokeStyle = '#e9e2ff'; x.lineWidth = 3;                       // brocha
-      x.beginPath(); x.moveTo(px - hx, hyy + k * 4); x.lineTo(px - hx + 9, hyy - 10 + k * 4); x.stroke();
-      x.fillStyle = '#ff7fc4'; x.beginPath(); x.arc(px - hx + 10, hyy - 12 + k * 4, 4, 0, 7); x.fill();
-      x.fillStyle = '#ff9ccc'; x.beginPath(); x.arc(px + hx, hyy - 4, 6, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(px + hx, hyy - 4, 3, 0, 7); x.fill();   // polvo compacto
       return;
     }
     this.rig(x, px, seat + 44 * u, { back: true, noLegs: true, noArms: true });
@@ -436,23 +447,32 @@ const Room = {
       let yaw = 0, pose, half = 24, lift = 0;
       if (o.pose === 'prone') {          // boca abajo sobre los codos, pantorrillas arriba balanceándose
         yaw = Math.PI / 2; half = 17; lift = -0.13 + Math.sin(t * 0.8) * 0.015;
-        pose = { legA2: -1.25 - k * 0.5, legB2: -1.25 + k * 0.5, armA: 2.55, armB: 2.55, armA2: 0.55, armB2: 0.55 + Math.sin(t * 5.5) * 0.1, head: -0.25 };
+        // Codos en el colchón, el teléfono en la mano frente a la cara y el otro pulgar deslizando la pantalla
+        const m = Math.sin(t * 0.9) * 0.012, d = Math.sin(t * 5.5) * 0.02;
+        pose = { legA2: -1.25 - k * 0.5, legB2: -1.25 + k * 0.5, head: 0.62 + Math.sin(t * 0.6) * 0.05 };
+        Avatar3D.alcanza(pose, 'armA', [-0.11, 1.72 + m, 0.31], [-0.4, 0.1, 1]); Avatar3D.alcanza(pose, 'armB', [0.09, 1.7 + m + d, 0.29], [0.4, 0.1, 1]);
+        pose.tel = { en: [-0.02, 1.83 + m, 0.27], ve: [0, 1.55, 0.12], arriba: [0, 0, -1], t };
       } else if (o.pose === 'side') {    // de lado hacia nosotros, un brazo arriba con el teléfono, pies inquietos
-        pose = { armAz: 2.2, armA2z: 0.8 + Math.sin(t * 5.5) * 0.07, legA: 0.3, legA2: -0.6 + Math.sin(t * 3.1) * 0.14, legB2: -0.2 - Math.sin(t * 3.1) * 0.12, headz: Math.sin(t * 0.7) * 0.04 };
+        const m = Math.sin(t * 0.8) * 0.015;
+        pose = { legA: 0.3, legA2: -0.6 + Math.sin(t * 3.1) * 0.14, legB2: -0.2 - Math.sin(t * 3.1) * 0.12, heady: -0.5, headz: Math.sin(t * 0.7) * 0.04 };
+        Avatar3D.alcanza(pose, 'armA', [-0.42 + m, 1.45, 0.35], [-0.3, -1, 0.2]); Avatar3D.alcanza(pose, 'armB', [0.17, 1.4, 0.26], [0.1, -1, 0.6]);
+        pose.tel = { en: [-0.45 + m, 1.6, 0.39], ve: [0, 1.6, 0.15], t };
       } else if (o.pose === 'sleepFront') {   // dormida hacia nosotros: se acurruca y mueve un brazo
         const arm = Math.max(0, Math.sin(t * 0.9 - 1));
-        pose = { armAz: 1.5 + arm * 0.5, armA2z: 1.6, legA: 0.2, legA2: -0.5 - Math.max(0, Math.sin(t * 0.5)) * 0.35, legB2: -0.3, headz: slow * 0.07 }; lift = slow * 0.012;
+        pose = { legA: 0.2, legA2: -0.5 - Math.max(0, Math.sin(t * 0.5)) * 0.35, legB2: -0.3, headz: slow * 0.07 }; lift = slow * 0.012;
+        Avatar3D.alcanza(pose, 'armA', [-0.1 - arm * 0.06, 1.3 + arm * 0.05, 0.34], [-1, -0.6, 0]); Avatar3D.alcanza(pose, 'armB', [0.14, 1.4, 0.26], [0.1, -1, 0.6]);   // manos juntas bajo la mejilla
       } else {                           // dormida de espaldas, mirando a la ventana
-        yaw = Math.PI; pose = { headz: slow * 0.06, legA2: -0.3 - Math.max(0, Math.sin(t * 0.6)) * 0.2, armBz: -0.2 - Math.max(0, Math.sin(t * 0.45)) * 0.25 }; lift = slow * 0.012;
+        yaw = Math.PI; pose = { headz: slow * 0.06, legA2: -0.3 - Math.max(0, Math.sin(t * 0.6)) * 0.2 }; lift = slow * 0.012;
+        Avatar3D.alcanza(pose, 'armB', [0.24, 0.86 + Math.max(0, Math.sin(t * 0.45)) * 0.06, 0.16], [1, 0, -0.5]); Avatar3D.alcanza(pose, 'armA', [-0.14, 1.36, 0.28], [0, -1, 0.6]);
       }
       x.save(); x.translate(-hgt * 0.9 + 24, -half); x.rotate(Math.PI / 2 + lift); x.scale(1 + br * 0.006, 1 + br * 0.014);
       Avatar3D.blit(x, 0, 0, hgt, yaw, 0, pose); x.restore();
       if (o.pose === 'prone') { if (c > 0.55) blanket(xe, -half * 2 - 12, 24 + Math.abs(k) * 8); else blanket(Math.min(xe, -52), -half * 2 - 2, 0); }
       else blanket(sleep ? Math.max(xe, -22) : xe, -half * 2 - 4 - (sleep ? br * 1.2 : 0), 0);
       if (o.phone) {
-        const px = o.pose === 'prone' ? hgt * 0.2 + 26 : 48, py = o.pose === 'prone' ? -half - 6 : -half - 22;
-        phone(px, py, o.pose === 'prone' ? 0.3 : -0.25); dot(px - 3, py + 4 + Math.sin(t * 5.5) * 5, 3.4, L.skin);
-        this.glows.push({ x: o.hx + 20, y: o.sy - half - 8, r: 38 });
+        // El teléfono ya va en su mano (en el modelo 3D); aquí solo el resplandor, entre la pantalla y su cara
+        const q = Avatar3D.punto(0, 0, hgt, yaw, pose.tel.en);
+        this.glows.push({ x: o.hx - hgt * 0.9 + 24 - q.y - 8, y: o.sy - half + q.x, r: 38 });
       }
       x.restore(); return;
     }

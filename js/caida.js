@@ -20,7 +20,7 @@
 const Caida = {
   CLAVE: 'aventura_caida_vista',
   HUECO: [27, 55],              // tramo de las escaleras (en z) que ella destroza
-  ACTIVA_EN_JUEGO: false,       // se conecta al cofre del juego real cuando esté aprobada completa
+  ACTIVA_EN_JUEGO: true,        // conectada al Cofre del 24 del juego real (aprobada el 12 de diciembre)
   activa: false, prueba: false,
   mem: { escaleras: '0', vista: false },
 
@@ -319,12 +319,13 @@ const Caida = {
     if (GatoRugby.plantilla) ['martillo', 'caja'].forEach(tipo => {
       const c = GatoRugby.crear(tipo); c.visible = false; g.add(c); this.cgatos.push({ g: c, acc: 'herr' });
     });
-    // Brazo de ella para la primera persona (manga café y mano)
-    const b = this.brazo = new THREE.Group(), piel = new THREE.MeshLambertMaterial({ color: 0xf4e1d8, depthTest: false }), manga = new THREE.MeshLambertMaterial({ color: 0x5b3b2c, depthTest: false });
-    const mano = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), piel); b.add(mano);
-    const ante = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.32), piel); ante.position.z = 0.24; b.add(ante);
-    const mg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.5), manga); mg.position.z = 0.62; b.add(mg);
-    b.traverse(o => { o.renderOrder = 999; }); b.visible = false; g.add(b);
+    // Sus brazos de verdad para la primera persona: una copia de su modelo donde solo se ven los brazos,
+    // puesta con los ojos en la cámara. Así siempre salen de sus hombros.
+    if (Avatar3D.ready && Avatar3D.rigged) {
+      const b = this.brazo = new THREE.Group(), m = this.brazoM = Avatar3D.make(); b.add(m);
+      m.traverse(o => { if (!o.isMesh) return; let q = o.parent, si = false; while (q && q !== m) { if (/^arm/.test(q.name)) si = true; q = q.parent; } o.visible = si; o.frustumCulled = false; });
+      b.visible = false; g.add(b);
+    }
     // Lo que no le hace caso a la niebla (cielo, sol, estrellas): se esconde mientras está nublado
     this.sinNiebla = [];
     G.scene.traverse(o => { if (o.material && o.material.fog === false && !o.userData.caidaLuz) this.sinNiebla.push([o, o.visible]); });
@@ -387,8 +388,9 @@ const Caida = {
     caidaLado(cam, P) { cam.position.set(P.x + 6, P.y + 1, P.z + 2); cam.lookAt(P.x, P.y + 0.6, P.z); },
     desdeAbajo(cam, P) { cam.position.set(P.x + 7, P.y - 7, P.z + 3.5); cam.lookAt(P.x, P.y + 0.8, P.z); },
     lenta(cam, P, S) {
-      const a = lerp(0.35, 1.35, S.a), r = 5.2;
-      cam.position.set(P.x + Math.cos(a) * r, P.y - 0.4, P.z + Math.sin(a) * r); cam.lookAt(P.x, P.y + 0.7, P.z);
+      // Gira alrededor de ella por fuera de las escaleras (nunca se mete entre los escalones)
+      const a = lerp(-0.45, 0.85, S.a), r = 6.6, z = P.z + Math.sin(a) * r;
+      cam.position.set(P.x + Math.cos(a) * r, Math.max(P.y - 0.4, Caida.yAt(z) + 1.4), z); cam.lookAt(P.x, P.y + 0.7, P.z);
     },
     impacto(cam, P) { cam.position.set(-6.5, 9.5, 32); cam.lookAt(-20, Math.max(3, P.y + 1), 41); },
     amplia(cam, P, S) {
@@ -409,16 +411,15 @@ const Caida = {
     bajada(cam, P) { cam.position.set(4.5, 5, 13.5); cam.lookAt(P.x, P.y + 1.2, P.z); },
     // Al final: de arriba del lobby baja a la tercera persona de siempre
     regreso(cam, P, S) {
-      const c = G.cam, ty = P.y + (c.head || 1.5), cq = Math.cos(c.pitch), D = c.dist * (c.zoom || 1);
-      const tp = new V3(P.x + Math.sin(c.yaw) * cq * D, ty + Math.sin(c.pitch) * D, P.z + Math.cos(c.yaw) * cq * D);
+      const c = G.cam, tp = new V3(), m2 = new V3(); c.ty = P.y + (c.head || 1.5); G.tercera(tp, m2);
       const alto = new V3(P.x + 3, 15, P.z - 12);
       cam.position.lerpVectors(alto, tp, S.a);
-      const m1 = new V3(0, 1, 0), m2 = new V3(P.x, ty, P.z); cam.lookAt(m1.lerp(m2, S.a));
+      const m1 = new V3(0, 1, 0); cam.lookAt(m1.lerp(m2, S.a));
     }
   },
   camara(cam) {
     const S = this.S;
-    if (this.sigue && this.fp) this.mira.lerp(this.sigue(), 0.07);     // la mirada sigue a algo (gatos, helicóptero, cable)
+    if (this.sigue && this.fp) this.mira.lerp(this.sigue(), 1 - Math.exp(-(this._dt || 0.016) * 4.2));     // la mirada sigue a algo (gatos, helicóptero, cable)
     this.toma(cam, this.pos, S);
     if (S.shake > 0.001) { const k = S.shake; cam.position.x += (Math.random() - 0.5) * k; cam.position.y += (Math.random() - 0.5) * k; cam.position.z += (Math.random() - 0.5) * k; }
     $('#caida-flash').style.opacity = S.flash.toFixed(3);
@@ -432,40 +433,66 @@ const Caida = {
     if (sc.background && sc.background.isColor) sc.background.lerp(gris, k);
     (this.sinNiebla || []).forEach(([o, v]) => { o.visible = k > 0.35 ? false : v; });
   },
-  // Su brazo en primera persona: de abajo a la frente (sobarse) o hacia arriba (agarrar el cable)
+  // Sus brazos en primera persona: una mano a la frente (sobarse) o las dos al gancho del cable
   ponerBrazo(cam) {
     const b = this.brazo, S = this.S; if (!b) return;
     b.visible = this.fp && S.brazo > 0.01; if (!b.visible) return;
-    const t = G.time, k = S.brazo, A = S.arriba || 0;
-    const mano = new V3(lerp(0.12, 0.06, A), lerp(0.2, 0.46, A), lerp(-0.42, -0.62, A));
-    mano.x += Math.sin(t * 13) * 0.045 * S.soba; mano.y += Math.cos(t * 13) * 0.03 * S.soba;
-    const fuera = new V3(0.5, -0.8, -0.45), codo = new V3(lerp(0.5, 0.62, A), lerp(-0.45, -0.5, A), lerp(-0.2, -0.05, A));
-    cam.updateMatrixWorld();
-    b.position.copy(fuera.lerp(mano, k)).applyMatrix4(cam.matrixWorld);
-    b.lookAt(codo.applyMatrix4(cam.matrixWorld));
+    const t = G.time, k = S.brazo, A = S.arriba || 0, w = t * 9, mez = (p, q) => p.map((v, i) => lerp(v, q[i], k));
+    const gira = this._gira || (this._gira = new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), Math.PI));
+    b.quaternion.copy(cam.quaternion).multiply(gira);
+    b.position.copy(cam.position).sub(new V3(0, 1.62, 0.06).applyQuaternion(b.quaternion));
+    // La mano llega a la frente (casi al borde de arriba de la pantalla) y se soba en circulitos
+    const soba = [0.07 + Math.sin(w) * 0.04 * S.soba, 1.745 + Math.cos(w) * 0.022 * S.soba, 0.31 + Math.sin(w * 0.5) * 0.012 * S.soba], p = {};
+    Avatar3D.alcanza(p, 'armB', mez([0.4, 0.85, 0.12], A > 0.5 ? [0.16, 1.7, 0.52] : soba), [1, -0.7, 0]);
+    Avatar3D.alcanza(p, 'armA', A > 0.5 ? mez([-0.4, 0.85, 0.12], [-0.16, 1.66, 0.52]) : [-0.4, 0.8, 0], [-1, -0.7, 0]);
+    Avatar3D.pose(this.brazoM, p);
   },
+  // Poses de su cuerpo en tercera persona (los brazos siempre salen de los hombros y hacia afuera)
+  POSES: {
+    equilibrio: { id: 'equilibrio', pose: t => ({ armA: 0.3 + Math.sin(t * 11) * 0.25, armB: 0.3 - Math.sin(t * 11) * 0.25, armAz: 1.15 + Math.sin(t * 8) * 0.25, armBz: -1.15 + Math.sin(t * 8) * 0.25, armA2: 0.35, armB2: 0.35, legA: 0.25, legA2: -0.45, legB: -0.1, legB2: -0.4, head: -0.25, heady: Math.sin(t * 5) * 0.4 }) },
+    cae: { id: 'cae', pose: t => {
+      const f = t * 8.5, s = Math.sin;
+      return { armA: 0.5 + s(f) * 0.55, armAz: 1.5 + s(f * 1.25) * 0.4, armA2: 0.45 + s(f + 1) * 0.3, armB: 0.5 + s(f + 2.4) * 0.55, armBz: -1.5 + s(f * 1.15 + 1) * 0.4, armB2: 0.45 + s(f + 3) * 0.3,
+        legA: 0.5 + s(f * 0.9) * 0.55, legA2: -0.85 + s(f * 0.9 + 1) * 0.4, legB: 0.2 - s(f * 0.9) * 0.55, legB2: -0.7 - s(f * 0.9 + 1) * 0.4, head: 0.1 + s(f * 0.6) * 0.15, headz: s(f * 0.5) * 0.12 };
+    } },
+    // En cámara lenta estira los brazos hacia arriba, hacia el lobby del que cayó
+    lenta: { id: 'lenta', pose: t => {
+      const s = Math.sin; return { armA: 1.7 + s(t * 1.7) * 0.15, armAz: 0.45 + s(t * 1.3) * 0.1, armA2: 0.25, armB: 2.0 + s(t * 1.5 + 1) * 0.15, armBz: -0.5 + s(t * 1.1) * 0.1, armB2: 0.15,
+        legA: 0.7 + s(t * 1.2) * 0.12, legA2: -0.9, legB: 0.25 + s(t + 1) * 0.12, legB2: -0.5, head: 0.3, headz: s(t) * 0.08 };
+    } },
+    tirada: { id: 'tirada', pose: t => ({ armA: 0.15, armAz: 1.0, armA2: 0.55, armB: 0.1, armBz: -1.85, armB2: 0.4, legA: 0.35, legA2: -0.75, legBz: -0.16, headz: 0.12, heady: 0.45 + Math.sin(t * 1.5) * 0.03 }) },
+    cuelga: { id: 'cuelga', pose: t => {
+      const s = Math.sin, p = { legA: 0.2 + s(t * 2.1) * 0.22, legA2: -0.45 + s(t * 2.1 + 1) * 0.2, legB: -0.05 - s(t * 2.1) * 0.22, legB2: -0.35 - s(t * 2.1 + 1) * 0.2, head: 0.3, heady: s(t * 0.8) * 0.2 };
+      Avatar3D.alcanza(p, 'armA', [-0.06, 1.86, 0.3], [-1, -0.2, 0.2]); return Avatar3D.alcanza(p, 'armB', [0.06, 1.8, 0.3], [1, -0.2, 0.2]);
+    } }
+  },
+  posar(g, d, n) { g.userData.forzar = n ? this.POSES[n] : null; animAvatar(g, d, this.anda, false, 8); },
 
   /* ------------------------------------------------- cada cuadro (dt) */
   paso(dt) {
-    const p = G.player, g = p.group, S = this.S, d = dt * this.ts, t = G.time;
+    const p = G.player, g = p.group, S = this.S, d = dt * this.ts, t = G.time; this._dt = dt;
     p.pos.copy(this.pos); p.vel.set(0, 0, 0); p.yaw = this.yaw;
     g.position.copy(this.pos); g.rotation.set(0, this.yaw, 0);
     G.shadow.visible = this.fase === 1 && this.pos.y > -0.2; if (G.shadow.visible) { G.shadow.position.set(this.pos.x, 0.04, this.pos.z); G.shadow.scale.setScalar(1); }
     g.visible = !this.fp;
     if (this.colgada && this.heli) {
-      // Colgada del gancho: los pies 2.2 m abajo de él, se mece un poquito
-      const gm = this.ganchoMundo(); this.pos.set(gm.x, gm.y - 2.2, gm.z);
-      p.pos.copy(this.pos); g.position.copy(this.pos); this.yaw = this.heli.rotation.y;
-      animAvatar(g, d, false, true);
-      g.rotation.set(Math.sin(t * 1.1) * 0.08, this.yaw, Math.sin(t * 0.8) * 0.06);
+      // Colgada del gancho con las dos manos (a 1.83 m de sus pies): se mece desde el gancho, no desde los pies
+      const gm = this.ganchoMundo(), y = this.yaw = this.heli.rotation.y, mec = new THREE.Euler(Math.sin(t * 1.1) * 0.09, y, Math.sin(t * 0.8) * 0.07);
+      gm.y -= 0.45; this.pos.copy(gm).sub(new V3(0, 1.83, 0.3).applyEuler(mec));
+      p.pos.copy(this.pos); g.position.copy(this.pos);
+      this.posar(g, d, 'cuelga'); g.rotation.copy(mec);
     } else if (this.tirada) {
-      // Tirada boca arriba entre los escombros
+      // Tirada boca arriba entre los escombros, con los brazos abiertos
+      this.posar(g, d, 'tirada');
       g.rotation.set(-Math.PI / 2 * this.tirada, this.yaw, 0.15 * this.tirada); g.position.y += 0.25 * this.tirada;
     } else if (this.aire) {
-      animAvatar(g, d, false, true);
-      g.rotation.set(Math.sin(t * 1.3) * 0.35, this.yaw + Math.sin(t * 0.7) * 0.4, Math.sin(t * 1.1) * 0.3);
+      // Cayendo: patalea y agita los brazos; gira alrededor de la cadera (no de los pies)
+      const len = this.toma === this.tomas.lenta; this.posar(g, d, len ? 'lenta' : 'cae');
+      const q = len ? 0.5 : 1;
+      g.rotation.set(Math.sin(t * 1.3) * 0.5 * q, this.yaw + Math.sin(t * 0.7) * 0.4, Math.sin(t * 1.1) * 0.4 * q);
+      g.position.y += 0.95; g.position.sub(new V3(0, 0.95, 0).applyEuler(g.rotation));
     } else {
-      animAvatar(g, d, this.anda, false, 8);
+      this.posar(g, d, this.temblando ? 'equilibrio' : null);
       if (this.temblando) g.rotation.z = Math.sin(t * 19) * 0.05 * (1 + S.shake * 3);
     }
     // Las mascotas que la siguen se esconden mientras cae (si no, la seguirían por el aire)
@@ -620,7 +647,7 @@ const Caida = {
       // Queda como al final para siempre: escaleras rotas (peor) y bloqueadas; ella en el lobby
       this.marcar();
       this.parpados(false); this.fp = false; this.colgada = false; this.niebla = 0; this.motor = 0; this.rotorVol = 0; this.sigue = null;
-      const p0 = G.player; if (p0) p0.guion = null;
+      const p0 = G.player; if (p0) { p0.guion = null; p0.group.userData.forzar = null; }
       G.setMode('lobby', {});
       const p = G.player;
       G.teleport(0, 0.2, 4.5); p.yaw = Math.PI; G.cam.yaw = 0; G.cam.pitch = 0.38;

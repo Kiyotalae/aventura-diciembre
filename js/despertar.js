@@ -59,9 +59,7 @@ const Despertar = {
       dir.set(Math.sin(y) * cp, Math.sin(S.pitch), Math.cos(y) * cp);
       mira.copy(ojo).addScaledVector(dir, 6);
       // Posición de la cámara en tercera persona, igual que G.updateCamera
-      const ty = p.pos.y + (c.head || 1.5), cq = Math.cos(c.pitch), D = c.dist * (c.zoom || 1);
-      tp.set(p.pos.x + Math.sin(c.yaw) * cq * D, ty + Math.sin(c.pitch) * D, p.pos.z + Math.cos(c.yaw) * cq * D);
-      tpMira.set(p.pos.x, ty, p.pos.z);
+      c.ty = p.pos.y + (c.head || 1.5); G.tercera(tp, tpMira);
       cam.position.lerpVectors(ojo, tp, S.k);
       cam.lookAt(mira.lerp(tpMira, S.k));
       cam.rotateZ(S.roll * (1 - S.k));                              // cabeza ladeada al despertar

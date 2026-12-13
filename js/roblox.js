@@ -271,12 +271,14 @@ const Avatar3D = {
       if (Object.keys(sets).some(k => sets[k].length !== 3) || mid.length < 2) return false;
       const zero = new V3(), mx = b => (b.min.x + b.max.x) / 2, mz = b => (b.min.z + b.max.z) / 2;
       const piv = (name, pos, parent, ppos) => { const g = new THREE.Group(); g.name = name; g.position.copy(pos).sub(ppos || zero); parent.add(g); return g; };
+      this.huesos = {};
       const hang = (m, pos, g) => { m.position.copy(pos).multiplyScalar(-1); g.add(m); };
       Object.keys(sets).forEach(k => {
         const u = sets[k][0], l = sets[k][1], e = sets[k][2], arm = k[0] === 'a', s = u.cx >= 0 ? 1 : -1;
         const top = new V3(arm ? (s > 0 ? u.b.min.x : u.b.max.x) + s * 0.02 * h : mx(u.b), u.b.max.y - 0.02 * h, mz(u.b));
         const mid2 = new V3(arm ? ((s > 0 ? u.b.max.x : u.b.min.x) + (s > 0 ? l.b.min.x : l.b.max.x)) / 2 : mx(l.b), (u.b.min.y + l.b.max.y) / 2, mz(l.b));
         const g1 = piv(k, top, o), g2 = piv(k + '2', mid2, g1, top);
+        if (arm) this.huesos[k] = { S: top, E: mid2, H: e.b.getCenter(new V3()) };      // hombro, codo y mano (para alcanzar un punto)
         hang(u.m, top, g1); hang(l.m, mid2, g2); hang(e.m, mid2, g2);
       });
       const hd = mid[mid.length - 1], neck = new V3(mx(hd.b), hd.b.min.y + 0.02 * h, mz(hd.b)), gh = piv('head', neck, o);
@@ -287,12 +289,41 @@ const Avatar3D = {
   },
   // Coloca las articulaciones. Cada valor es un giro en radianes: armA = hombro adelante/atrás, armAz = hacia
   // afuera/arriba, armA2 = codo… Lo que no se indique vuelve a su posición neutra.
-  pose(model, p) {
+  // suave < 1: en vez de brincar a la pose, se acerca a ella (para pasar de un estado a otro sin tirones).
+  pose(model, p, suave) {
     if (!this.rigged || !model) return;
     let j = model.userData.j;
     if (!j) { j = model.userData.j = {}; this.JOINTS.forEach(n => { j[n] = model.getObjectByName(n); }); }
     p = p || {};
-    this.JOINTS.forEach(n => { const g = j[n]; if (g) g.rotation.set(p[n] || 0, p[n + 'y'] || 0, p[n + 'z'] || 0); });
+    const e = this._e || (this._e = new THREE.Euler()), q = this._q || (this._q = new THREE.Quaternion());
+    this.JOINTS.forEach(n => {
+      const g = j[n]; if (!g) return;
+      if (p[n + 'q']) q.copy(p[n + 'q']); else q.setFromEuler(e.set(p[n] || 0, p[n + 'y'] || 0, p[n + 'z'] || 0));
+      if (suave != null && suave < 1) g.quaternion.slerp(q, suave); else g.quaternion.copy(q);
+    });
+  },
+  // Lleva la mano de un brazo a un punto EXACTO, doblando el codo lo necesario (así la mano nunca queda lejos
+  // de lo que agarra). Medidas en metros del modelo de pie mirando a +Z: x a los lados (armA = -x, armB = +x),
+  // y altura, z al frente. polo = hacia dónde apunta el codo. Escribe el resultado en la pose p.
+  alcanza(p, k, meta, polo) {
+    const B = this.huesos && this.huesos[k]; if (!B || !this.tpl) return p;
+    const s = this.tpl.scale.x, o = this.tpl.children[0].children[0].position;
+    const T = new V3(-meta[0] / s - o.x, meta[1] / s - o.y, -meta[2] / s - o.z), D = T.sub(B.S);
+    const u = B.E.clone().sub(B.S), l = B.H.clone().sub(B.E), X = new V3(1, 0, 0), v = new V3();
+    const en = a => v.copy(l).applyAxisAngle(X, a).add(u).length();
+    let a0 = 0, a1 = 2.5; const d = D.length();
+    if (d >= en(0)) a1 = 0; else for (let i = 0; i < 18; i++) { const m = (a0 + a1) / 2; if (en(m) > d) a0 = m; else a1 = m; }
+    en(a1);
+    const dir = D.clone().normalize(), q1 = new THREE.Quaternion().setFromUnitVectors(v.clone().normalize(), dir);
+    // Gira el brazo sobre la línea hombro-mano hasta que el codo apunte al polo
+    const P = new V3(-(polo || [0, -1, 0])[0], (polo || [0, -1, 0])[1], -(polo || [0, -1, 0])[2]); P.addScaledVector(dir, -P.dot(dir));
+    const c = u.clone().applyQuaternion(q1); c.addScaledVector(dir, -c.dot(dir));
+    if (P.lengthSq() > 1e-4 && c.lengthSq() > 1e-6) {
+      P.normalize(); c.normalize(); const ang = Math.atan2(new V3().crossVectors(c, P).dot(dir), c.dot(P));
+      q1.premultiply(new THREE.Quaternion().setFromAxisAngle(dir, ang));
+    }
+    p[k + 'q'] = q1; p[k + '2q'] = new THREE.Quaternion().setFromAxisAngle(X, a1);
+    return p;
   },
 
   // Render en vivo para el Cuarto 2D: un mini-escenario propio con cámara ortográfica y fondo transparente
@@ -306,11 +337,26 @@ const Avatar3D = {
     const V = this.H * 0.65;
     this.cam2 = new THREE.OrthographicCamera(-V, V, V, -V, 0.1, 50);
     this.cam2.position.set(0, this.H * 0.6, 12); this.cam2.lookAt(0, this.H * 0.6, 0);
+    // Teléfono de verdad: va en la mano del modelo, no dibujado aparte
+    const t = this.tel = new THREE.Group(), pant = this.telPant = new THREE.MeshBasicMaterial({ color: 0xc8efff });
+    t.add(new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.3, 0.025), new THREE.MeshLambertMaterial({ color: 0xff8fc8 })));
+    const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.145, 0.265), pant); sc.position.z = 0.014; t.add(sc);
+    const ln = this.telLinea = new THREE.Mesh(new THREE.PlaneGeometry(0.145, 0.05), new THREE.MeshBasicMaterial({ color: 0x6fc3ff })); ln.position.z = 0.016; t.add(ln);
+    const cam = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.012), new THREE.MeshLambertMaterial({ color: 0x55557a })); cam.position.set(-0.045, 0.105, -0.016); t.add(cam);
+    t.scale.setScalar(1.25); t.visible = false; this.telG = new THREE.Group(); this.telG.add(t); this.sc.add(this.telG);
   },
+  // Dónde cae en el lienzo un punto del modelo (para pegarle algo a la mano: brocha, brillo del teléfono…)
+  punto(px, py, hgt, yaw, p) { const k = hgt / this.H; return { x: px + (p[0] * Math.cos(yaw) + p[2] * Math.sin(yaw)) * k, y: py - p[1] * k }; },
   // Dibuja el modelo en un lienzo 2D con los pies en (px,py) y la altura indicada. yaw 0 = de frente, π = de espaldas.
   blit(x, px, py, hgt, yaw, tilt, pose) {
     if (!this.r2) this.setup2D();
     this.pose(this.m2, pose);
+    const tel = pose && pose.tel; this.tel.visible = !!tel; this.telG.rotation.y = yaw || 0;
+    if (tel) {                       // tel: { en: [x,y,z], ve: [x,y,z] hacia dónde mira la pantalla, t }
+      this.tel.position.fromArray(tel.en); this.tel.rotation.set(0, 0, 0);
+      this.tel.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(new V3().fromArray(tel.ve), this.tel.position, new V3().fromArray(tel.arriba || [0, 1, 0])));
+      this.telLinea.position.y = 0.1 - ((tel.t || 0) * 0.16 % 0.2);
+    }
     this.m2.rotation.y = yaw || 0; this.r2.render(this.sc, this.cam2);
     const D = hgt * 1.3;
     x.save(); x.translate(px, py); if (tilt) x.rotate(tilt);
