@@ -74,7 +74,11 @@ const Sfx = {
     if (this.mus) this.mus.gain.setTargetAtTime(off ? 0 : 0.55, this.ctx.currentTime, 0.08);
     this.pintarBoton(); return off;
   },
-  pintarBoton() { const b = $('#musica-btn'); if (b) { b.textContent = this.musOff() ? '🔇' : '🎵'; b.classList.toggle('off', this.musOff()); } },
+  pintarBoton() {
+    const b = $('#musica-btn'); if (!b) return;
+    const S = typeof Sonido !== 'undefined' ? Sonido : null, off = S ? S.silencio() || (S.vol('musica') < 0.01 && S.vol('efectos') < 0.01) : this.musOff();
+    b.textContent = off ? '🔇' : '🎵'; b.classList.toggle('off', off);
+  },
   tone(f, d, type, vol, when, dest, slide) {
     if (!this.ctx) return;
     const c = this.ctx, t = when || c.currentTime;
@@ -425,6 +429,12 @@ function animAvatar(g, dt, moving, air, rate) {
   const U = g.userData, P = U.parts, m = U.model;
   U.wt += dt * (moving ? (rate || 11) : 0);
   const s = moving ? Math.sin(U.wt) * 0.9 : 0;
+  // Pasos: suenan cada vez que un pie toca el piso en la animación (sin(wt) cruza cero)
+  if (typeof Sonido !== 'undefined' && G.player && G.player.group === g && !U.forzar) {
+    const pie = Math.floor(U.wt / Math.PI);
+    if (moving && !air && pie !== U.pie && U.pie != null) Sonido.paso(G.player.rapido);
+    U.pie = pie;
+  }
   if (m && U.forzar) {
     // Una cinemática le pone la pose (cayendo, colgada, tirada…): U.forzar = { id, pose(t) }
     U.it = (U.it || 0) + dt; U.wasAir = false; U.land = 0; U.py = g.position.y;
@@ -441,6 +451,7 @@ function animAvatar(g, dt, moving, air, rate) {
     if (air) U.minVy = Math.min(U.minVy || 0, vy);
     if (U.wasAir && !air) {
       U.land = clamp(-(U.minVy || 0) / 15, 0.3, 1); U.minVy = 0;
+      if (typeof Sonido !== 'undefined' && G.player && G.player.group === g) Sonido.aterriza(U.land);
       if (U.land > 0.55 && G.scene && G.player && G.player.group === g) G.puff('💨', new V3(g.position.x, g.position.y + 0.15, g.position.z), 3, 0.45);
     }
     if (!U.wasAir && !air && moving && !U.wasMoving && G.player && G.player.group === g) U.arranque = 1;
@@ -732,7 +743,7 @@ const G = {
     const wx = rx * mv.x + fx * mv.y, wz = rz * mv.x + fz * mv.y;
     let sp = p.speed; if (p.slowT > 0) { p.slowT -= dt; sp *= p.slowK; }
     p.vel.x = wx * sp; p.vel.z = wz * sp;
-    p.moving = Math.hypot(wx, wz) > 0.08;
+    p.moving = Math.hypot(wx, wz) > 0.08; p.rapido = Math.hypot(wx, wz) > 0.92;
     if (p.moving) {
       let d = Math.atan2(wx, wz) - p.yaw;
       while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
@@ -1003,6 +1014,7 @@ const G = {
     UI.setActions(this.busy || !this.mode.actions ? [] : this.mode.actions());
     this.updateFx(dt);
     this.updateCamera(dt);
+    if (typeof Sonido !== 'undefined') Sonido.update(dt);
     this.renderer.render(this.scene, this.camera);
   }
 };

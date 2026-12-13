@@ -129,7 +129,7 @@ const Main = {
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
     // Botón para apagar o prender la música (se recuerda)
     Sfx.pintarBoton();
-    $('#musica-btn').addEventListener('click', e => { e.stopPropagation(); Sfx.init(); const off = Sfx.toggleMusica(); UI.toast(off ? '🔇 Música apagada' : '🎵 Música prendida', 1400); });
+    $('#musica-btn').addEventListener('click', e => { e.stopPropagation(); Sonido.abrirPanel(); });
     G.newScene(0x120a26);
     G.frame();
     // Avatar de Roblox: se consulta en vivo en cada apertura y repinta al personaje cuando llega
@@ -143,7 +143,7 @@ const Main = {
     Modelos.precargar();                                     // mascotas del Santuario hechas con Sculta
 
     $('#btn-start').addEventListener('click', () => {
-      Sfx.init(); Sfx.unlock(); UI.hide('ov-start');
+      Sfx.init(); Sfx.unlock(); Sonido.iniciar(); UI.hide('ov-start');
       if (Caida.prueba) { G.go('lobby'); return; }          // prueba de La caída: directo al lobby, sin intro ni avisos
       Despertar.preparar(); this.route();
     });

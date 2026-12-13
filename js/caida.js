@@ -68,6 +68,7 @@ const Caida = {
     if (!p || this.activa || !window.gsap || G.modeName !== 'lobby') return;
     if (Ep1.cdTimer || G.cam.override) Ep1.hideCountdown();
     this.activa = true; G.busy = true; Input.reset();
+    if (typeof Sonido !== 'undefined') Sonido.cargar('caida');   // sus sonidos se bajan hasta ahora (o desde que salió la flecha)
     UI.hideAll();
     document.body.classList.add('cinematica');
     const ov = $('#caida'); ov.classList.add('on'); requestAnimationFrame(() => ov.classList.add('cine'));
@@ -193,12 +194,12 @@ const Caida = {
     tl.to(S, { a: 1, duration: 3.2, ease: 'sine.inOut' }, 0);                       // toma del portal (se acerca)
     tl.call(() => { this.toma = this.tomas.lado; S.a = 0; this.anda = true; }, null, 3.2);
     tl.to(this.pos, { z: B.z, duration: 3.0, ease: 'none' }, 3.2);                 // camina sola hacia el portal
-    tl.call(() => { this.anda = false; this.toma = this.tomas.temblor; this.temblando = true; }, null, 6.2);
+    tl.call(() => { this.anda = false; this.toma = this.tomas.temblor; this.temblando = true; this.son('grietas', { vol: 0.7 }); }, null, 6.2);
     tl.to(S, { shake: 0.12, duration: 0.8, ease: 'power1.in' }, 6.2);
     tl.to(S, { grieta: 1, duration: 1.9, ease: 'power2.out' }, 6.5);
     tl.to(S, { shake: 0.3, duration: 0.3 }, 8.2);
     tl.call(() => this.levantarTrozos(), null, 8.2);
-    tl.call(() => { this.romperPiso(); this.toma = this.tomas.hoyo; Sfx.yelp(); Sfx.down(); }, null, 8.55);
+    tl.call(() => { this.romperPiso(); this.toma = this.tomas.hoyo; }, null, 8.55);   // sin grito: solo el piso y luego el viento
     tl.to(this.pos, { y: -5, duration: 0.6, ease: 'power2.in' }, 8.6);
     tl.to(S, { flash: 1, duration: 0.25, ease: 'power1.in' }, 9.15);
 
@@ -213,7 +214,7 @@ const Caida = {
     }, null, t0);
     tl.to(S, { flash: 0, duration: 0.6, ease: 'power1.out' }, t0 + 0.05);
     tl.to(cae, { y: 48, duration: 2.4, ease: 'power1.in', onUpdate: () => { this.pos.y = cae.y; } }, t0);
-    tl.call(() => { this.toma = this.tomas.desdeAbajo; Sfx.whoosh(); }, null, t0 + 2.4);
+    tl.call(() => { this.toma = this.tomas.desdeAbajo; this.son('whoosh-grande', { vol: 0.55, rate: 1.2 }, () => Sfx.whoosh()); }, null, t0 + 2.4);
     tl.to(cae, { y: 24, duration: 1.8, ease: 'none', onUpdate: () => { this.pos.y = cae.y; } }, t0 + 2.4);
     // Cámara lenta justo antes de chocar
     tl.call(() => { this.toma = this.tomas.lenta; S.a = 0; this.viento = false; this.lento(); }, null, t0 + 4.2);
@@ -269,9 +270,14 @@ const Caida = {
     const cam = { x: 46 };
     tl.call(() => { this.motor = 0.5; }, null, t3 + 10.2);
     tl.to(cam, { x: -9.5, duration: 5.6, ease: 'power2.out', onUpdate: () => { if (this.troca) this.troca.position.x = cam.x; this.motor = 0.35 + (cam.x - -9.5) / 55 * 0.65; } }, t3 + 10.2);
-    tl.call(() => { this.motor = 0; Sfx.noise(0.5, 0.12, 0, 1800, 'bandpass'); }, null, t3 + 15.9);
+    tl.call(() => { this.motor = 0; this.son('pickup-freno', { vol: 0.7, pos: this.troca && this.troca.getWorldPosition(new V3()), lejos: 50 }, () => Sfx.noise(0.5, 0.12, 0, 1800, 'bandpass')); }, null, t3 + 15.9);
     // Se bajan los dos gatos y van directo a las escaleras; ella los sigue con la mirada
-    tl.call(() => { Sfx.pop(); setTimeout(() => this.activa && Sfx.pop(), 220); this.bajanGatos(); }, null, t3 + 16.6);
+    tl.call(() => {
+      const tp = this.troca && this.troca.getWorldPosition(new V3());
+      this.son('pickup-puerta', { vol: 0.75, pos: tp, lejos: 45 }, () => Sfx.pop());
+      setTimeout(() => this.activa && this.son('pickup-puerta', { vol: 0.65, pos: tp, lejos: 45, rate: 1.08 }, () => Sfx.pop()), 380);
+      this.bajanGatos();
+    }, null, t3 + 16.6);
     tl.call(() => { this.sigue = () => this.medioGatos(); this.caminanGatos(); }, null, t3 + 17.0);
     tl.call(() => this.trabajan(), null, t3 + 21.5);
 
@@ -286,7 +292,7 @@ const Caida = {
     tl.call(() => { this.sigue = () => this.ganchoMundo().add(pos(0, -0.3, 0)); }, null, t4 + 4.8);
     tl.to(cab, { L: 6.9, duration: 2.2, ease: 'power1.inOut', onUpdate: () => this.heli && this.heli.userData.cable(cab.L) }, t4 + 5.0);
     tl.to(S, { brazo: 1, arriba: 1, duration: 0.5, ease: 'power2.out' }, t4 + 7.1);
-    tl.call(() => { Sfx.hit(); this.colgada = true; }, null, t4 + 7.6);
+    tl.call(() => { this.son('cable-gancho', { vol: 0.8 }, () => Sfx.hit()); this.colgada = true; }, null, t4 + 7.6);
     // La levanta: el helicóptero sube y el cable se acorta
     tl.to(H, { y: 37, duration: 9, ease: 'power1.inOut', onUpdate: () => this.heli && this.heli.position.set(H.x, H.y, H.z) }, t4 + 7.8);
     tl.to(cab, { L: 3.4, duration: 4, ease: 'power1.inOut', onUpdate: () => this.heli && this.heli.userData.cable(cab.L) }, t4 + 7.8);
@@ -295,6 +301,7 @@ const Caida = {
     tl.call(() => { this.sigue = () => this.medioGatos().add(pos(0, -0.3, 0)); }, null, t4 + 9.6);
     tl.call(() => this.ponenLetrero(), null, t4 + 10.2);
     // Las hélices se llevan la niebla
+    tl.call(() => this.son('whoosh-grande', { vol: 1, rate: 0.75, varia: 0 }, () => Sfx.whoosh()), null, t4 + 12);
     tl.to(this, { niebla: 0, duration: 4.5, ease: 'power1.inOut' }, t4 + 12);
     // Toma bonita desde arriba con todo el mundo
     tl.call(() => { this.fp = false; this.parpados(false); this.toma = this.tomas.aerea; S.a = 0; }, null, t4 + 16.2);
@@ -359,7 +366,10 @@ const Caida = {
     this.cgatos.forEach(q => v.add(q.g.position)); return v.divideScalar(n).add(new V3(0, 0.6, 0));
   },
   ganchoMundo() { const h = this.heli.userData.gancho; h.updateMatrixWorld(true); return new V3().setFromMatrixPosition(h.matrixWorld); },
-  quejido() { Sfx.tone(240, 0.5, 'sine', 0.08, 0, null, 170); },
+  // Al despertar: una respiración suave de verdad (si no ha cargado, silencio)
+  quejido() { this.son('respira', { vol: 0.55, varia: 0 }); },
+  // Toca un sonido de verdad; si todavía no ha llegado, el sintetizado de antes (o nada)
+  son(n, o, viejo) { if (!(typeof Sonido !== 'undefined' && Sonido.fx(n, o)) && viejo) viejo(); },
   parpados(on) {
     ['#caida-pa', '#caida-pb'].forEach(id => { const e = $(id); if (e) e.style.display = on ? 'block' : 'none'; });
     if (!on) $('#game').style.filter = '';
@@ -513,8 +523,10 @@ const Caida = {
         if (golpe) {
           G.sparks(GatoRugby.puntaHerr(q.g), 0xffd25a, 9, 3.2);
           const dd = q.g.position.distanceTo(this.pos);
-          Sfx.tone(1400 + Math.random() * 500, 0.07, 'square', Math.max(0.015, 0.07 - dd * 0.002));
-          if (q.acc === 'martilla') Sfx.noise(0.06, Math.max(0.03, 0.14 - dd * 0.003), 0, 2500, 'highpass');
+          this.son(q.acc === 'llave' ? 'llave' : 'martillo', { vol: 0.7, pos: q.g.getWorldPosition(new V3()), lejos: 40, varia: 0.1 }, () => {
+            Sfx.tone(1400 + Math.random() * 500, 0.07, 'square', Math.max(0.015, 0.07 - dd * 0.002));
+            if (q.acc === 'martilla') Sfx.noise(0.06, Math.max(0.03, 0.14 - dd * 0.003), 0, 2500, 'highpass');
+          });
         }
       });
       if (this.troca) {
@@ -523,16 +535,25 @@ const Caida = {
       }
       if (this.heli && this.heli.visible) GatoRugby.girarHelices(this.heli, dt);
     }
-    // Sonidos que se repiten: retumbe del temblor, viento al caer, motor y hélices
+    // Sonidos que se repiten: retumbe del temblor, viento al caer, motor y hélices (bucles de verdad que entran y salen suave;
+    // mientras no han cargado, los sintetizados de antes)
     this.sonT -= dt; this.rotT = (this.rotT || 0) - dt;
-    if (this.rotorVol > 0.01 && this.rotT <= 0 && this.heli) {
+    const So = typeof Sonido !== 'undefined' && Sonido.ctx ? Sonido : null, hay = n => So && So.buf[n];
+    if (So) {
+      So.bucle('c-heli', 'heli-loop', this.heli && this.heli.visible ? Math.min(1, this.rotorVol * 1.2) : 0, { pos: this.heli && this.heli.getWorldPosition(new V3()), lejos: 75 });
+      So.bucle('c-motor', 'pickup-motor-loop', this.motor * 0.9, { pos: this.troca && this.troca.getWorldPosition(new V3()), lejos: 55, rate: 0.85 + this.motor * 0.4 });
+      So.bucle('c-temblor', 'temblor-loop', this.temblando ? Math.min(1, 0.55 + S.shake * 2) : 0, { suave: 0.4 });
+      So.bucle('c-viento', 'viento-caida-loop', this.viento ? 0.8 : 0, { suave: 0.5 });
+      So.bucle('c-niebla', 'niebla-ambiente', this.fase >= 3 ? clamp(this.niebla, 0, 1) * 0.5 : 0, { suave: 1.5 });
+    }
+    if (this.rotorVol > 0.01 && this.rotT <= 0 && this.heli && !hay('heli-loop')) {
       const dd = this.heli.position.distanceTo(this.pos);
       this.rotT = 0.11; Sfx.noise(0.07, this.rotorVol * Math.max(0.06, 0.32 - dd * 0.004), 0, 150, 'lowpass');
     }
     if (this.sonT <= 0) {
-      if (this.motor > 0.01) { this.sonT = 0.16; Sfx.tone(48 + this.motor * 30, 0.18, 'sawtooth', 0.025 + this.motor * 0.04); }
-      else if (this.temblando) { this.sonT = 0.22; Sfx.noise(0.35, 0.18 + S.shake * 0.5, 0, 110, 'lowpass'); }
-      else if (this.viento) { this.sonT = 0.3; Sfx.noise(0.45, 0.1, 0, 650, 'bandpass'); }
+      if (this.motor > 0.01) { this.sonT = 0.16; if (!hay('pickup-motor-loop')) Sfx.tone(48 + this.motor * 30, 0.18, 'sawtooth', 0.025 + this.motor * 0.04); }
+      else if (this.temblando) { this.sonT = 0.22; if (!hay('temblor-loop')) Sfx.noise(0.35, 0.18 + S.shake * 0.5, 0, 110, 'lowpass'); }
+      else if (this.viento) { this.sonT = 0.3; if (!hay('viento-caida-loop')) Sfx.noise(0.45, 0.1, 0, 650, 'bandpass'); }
       else this.sonT = 0.1;
     }
     this.fisica(d);
@@ -582,7 +603,7 @@ const Caida = {
   /* ------------------------------------------------------ momentos */
   levantarTrozos() {
     // Las baldosas se sueltan: brincan un poquito y se ladean
-    Sfx.hit();
+    this.son('escombros', { vol: 0.6, rate: 1.1 }, () => Sfx.hit());
     this.trozos.forEach((m, i) => {
       m.visible = true;
       gsap.to(m.position, { y: -0.115 + 0.12 + Math.random() * 0.12, duration: 0.18, ease: 'power2.out' });
@@ -591,19 +612,20 @@ const Caida = {
     this.nube(new V3(this.B.x, 0.1, this.B.z), 0.9, 6, 0xf0dde8);
   },
   romperPiso() {
-    Sfx.hit(); Sfx.noise(0.9, 0.5, 0, 180, 'lowpass');
+    this.son('piso-rompe', { vol: 0.9, varia: 0 }, () => { Sfx.hit(); Sfx.noise(0.9, 0.5, 0, 180, 'lowpass'); });
     this.hoyo.visible = true;
     this.trozos.forEach(m => this.pieza(m, new V3(rand(-0.6, 0.6), rand(-1, 1.5), rand(-0.6, 0.6)), new V3(rand(-4, 4), rand(-2, 2), rand(-4, 4)), { libre: true, espera: Math.random() * 0.15 }));
     this.nube(new V3(this.B.x, 0.2, this.B.z), 1.1, 8, 0xf0dde8);
   },
   lento() {
     // Cámara lenta: un "whoosh" grave y estirado
-    Sfx.tone(160, 2.6, 'sine', 0.14, 0, null, 60); Sfx.noise(2.6, 0.06, 0, 300, 'lowpass');
+    this.son('whoosh-grande', { vol: 0.7, rate: 0.55, varia: 0 }, () => { Sfx.tone(160, 2.6, 'sine', 0.14, 0, null, 60); Sfx.noise(2.6, 0.06, 0, 300, 'lowpass'); });
   },
   impacto(zImp) {
     const T = Ep1.STAIRS, H = this.HUECO;
-    Sfx.hit(); Sfx.noise(1.6, 0.75, 0, 160, 'lowpass'); Sfx.tone(70, 1, 'sawtooth', 0.3, 0, null, 28);
-    setTimeout(() => { Sfx.hit(); Sfx.noise(1.2, 0.5, 0, 260, 'lowpass'); }, 260);
+    this.son('impacto-fuerte', { vol: 1, varia: 0.03 }, () => { Sfx.hit(); Sfx.noise(1.6, 0.75, 0, 160, 'lowpass'); Sfx.tone(70, 1, 'sawtooth', 0.3, 0, null, 28); });
+    setTimeout(() => this.son('escombros', { vol: 0.85 }, () => { Sfx.hit(); Sfx.noise(1.2, 0.5, 0, 260, 'lowpass'); }), 260);
+    setTimeout(() => this.activa && this.son('escombros', { vol: 0.55, rate: 0.9 }), 900);
     this.escalones.forEach(e => {
       if (e.z < H[0] || e.z > H[1]) return;
       const dz = e.z - zImp, cerca = Math.abs(dz) < 6, k = cerca ? 1 : 0.35;
@@ -619,7 +641,7 @@ const Caida = {
       for (let i = 0; i < n; i++) {
         const tr = box(w * rand(0.85, 1), 0.5, rand(0.7, 1), base.material.color.getHex());
         tr.position.set(T.x - T.w / 2 + w * (i + 0.5), base.position.y, e.z); this.esc.add(tr);
-        const q = vol(tr, 0.25); if (i === 0 && !cerca) q.alSoltar = () => { if (Math.random() < 0.4) Sfx.noise(0.3, 0.12, 0, 300, 'lowpass'); };
+        const q = vol(tr, 0.25); if (i === 0 && !cerca) q.alSoltar = () => { if (Math.random() < 0.3) this.son('escombros', { vol: 0.25, rate: 1.2 }, () => Sfx.noise(0.3, 0.12, 0, 300, 'lowpass')); };
       }
       e.extra.forEach(o => vol(o, 0.12));
     });
@@ -630,7 +652,7 @@ const Caida = {
   },
   aterriza() {
     this.aire = false; this.tirada = 1;
-    Sfx.hit(); Sfx.noise(0.8, 0.5, 0, 140, 'lowpass');
+    this.son('aterriza-fuerte', { vol: 0.9, rate: 0.85 }, () => { Sfx.hit(); Sfx.noise(0.8, 0.5, 0, 140, 'lowpass'); });
     this.nube(new V3(this.pos.x, 0.2, this.pos.z), 1.6, 12);
   },
 

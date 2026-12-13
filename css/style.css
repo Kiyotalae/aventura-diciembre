@@ -307,3 +307,12 @@ body.despertando #avatar-chip,body.despertando #toast{visibility:hidden!importan
   font:700 14px system-ui,sans-serif;letter-spacing:.5px;backdrop-filter:blur(4px);cursor:pointer}
 body.cinematica #hud,body.cinematica #zoom-ui,body.cinematica #guide,body.cinematica #actions,body.cinematica #joy,
 body.cinematica #avatar-chip,body.cinematica #toast,body.cinematica #buzon-btn,body.cinematica #musica-btn{visibility:hidden!important}
+
+/* Panel de volumen (se abre con el botón 🎵) */
+#sonido-panel{position:fixed;z-index:30;right:calc(62px + env(safe-area-inset-right));top:calc(64px + env(safe-area-inset-top));width:230px;padding:12px 14px;border-radius:16px;background:rgba(20,10,45,.88);border:2px solid rgba(255,255,255,.6);color:#fff;font-size:14px;backdrop-filter:blur(6px);display:none;flex-direction:column;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#sonido-panel.on{display:flex}
+#sonido-panel .sp-fila{display:flex;flex-direction:column;gap:4px}
+#sonido-panel input[type=range]{width:100%;accent-color:#ff9ec8;height:26px}
+#sonido-panel button{border:0;border-radius:12px;padding:9px;background:rgba(255,255,255,.16);color:#fff;font-size:14px}
+#sonido-panel button:active{background:rgba(120,90,220,.8)}
+body.cinematica #sonido-panel,body.despertando #sonido-panel{display:none!important}

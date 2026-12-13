@@ -529,10 +529,14 @@ const Barrios = {
     W.cafe = ss(this.kCafe); W.jardin = ss(this.kJardin);
     this.aplicar(this.kCafe);
     const A = this.arco;
-    if (A && G.modeName === 'lobby' && !this.cruzando && Math.abs(p.pos.x - A.x) < 1.7 && p.pos.z < A.z + 0.15 && p.pos.z > A.z - 0.8) { this.cruzando = true; Sfx.pop && Sfx.pop(); G.go('jardin'); }
+    if (A && G.modeName === 'lobby' && !this.cruzando && Math.abs(p.pos.x - A.x) < 1.7 && p.pos.z < A.z + 0.15 && p.pos.z > A.z - 0.8) { this.cruzando = true; if (!(typeof Sonido !== 'undefined' && Sonido.fx('porton-jardin', { vol: 0.6 }))) Sfx.pop && Sfx.pop(); G.go('jardin'); }
     if (this.puerta && this.puerta.parent) {
       const dp = Math.hypot(p.pos.x - 47, p.pos.z + 37), abre = dp < 3.4 ? 1 : 0;
-      if (abre && this.puertaK < 0.05 && Sfx.pop) Sfx.pop();
+      if (abre && this.puertaK < 0.05) {
+        const pp = new V3(47, 1.2, -37), S = typeof Sonido !== 'undefined' ? Sonido : null;
+        if (!(S && S.fx('puerta-madera-abre', { vol: 0.65, pos: pp, lejos: 14 }))) Sfx.pop && Sfx.pop(); else S.fx('campanita-tienda', { vol: 0.45, pos: pp, lejos: 14, retraso: 0.15 });
+      }
+      if (!abre && this.puertaK > 0.9 && typeof Sonido !== 'undefined') Sonido.fx('puerta-madera-cierra', { vol: 0.45, pos: new V3(47, 1.2, -37), lejos: 14 });
       this.puertaK = lerp(this.puertaK, abre, Math.min(1, dt * 4)); this.puerta.rotation.y = 1.45 * ss(this.puertaK);
       if (!this.cruzando && Math.abs(p.pos.x - 47) < 1.05 && this.puertaK > 0.45) {
         if (G.modeName === 'lobby' && p.pos.z < -36.92) { this.cruzando = true; G.go('cafe'); }

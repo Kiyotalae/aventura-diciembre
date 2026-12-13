@@ -321,7 +321,7 @@ const Ep1 = {
     this.houseRing.rotation.x = -Math.PI / 2; put(this.houseRing, dx, 0.06, fz - 1.8, G.scene);
     const pl = new THREE.PointLight(0x7df9ff, 1, 12); pl.position.set(dx, 2.5, fz - 2); G.scene.add(pl);
     this.sign('🏠 Casa Cyberpunk', H.x, 10.4, fz, 1.2); this.sub('Entra: es tu cuarto, toca todo', H.x, 9.4, fz);
-    G.addInteract({ x: dx, y: 0, z: fz - 1.6, r: 3.2, icon: '🚪', label: 'Entrar a la casa', cls: 'dark', fn: () => G.go('room') });
+    G.addInteract({ x: dx, y: 0, z: fz - 1.6, r: 3.2, icon: '🚪', label: 'Entrar a la casa', cls: 'dark', fn: () => { if (typeof Sonido !== 'undefined') Sonido.fx('puerta-cyber', { vol: 0.7 }); G.go('room'); } });
     this.buildStairs();
     Lugares.entradas(this);
     GuatemalaWorldSync.marcarSombras();
@@ -525,7 +525,12 @@ const Ep1 = {
     Pastel.update(dt, t);
     this.tramps.forEach(c => { if (c.squish > 0) { c.squish = Math.max(0, c.squish - dt * 4); c.mesh.scale.y = 1 - Math.sin(c.squish * Math.PI) * 0.5; } });
     this.lid.rotation.x = lerp(this.lid.rotation.x, this.lidOpen ? -1.9 : 0, Math.min(1, dt * 4));
-    if (this.flecha) { this.flecha.visible = S.locks.every(Boolean) && !S.chestOpened && !this.lidOpen; this.flecha.position.y = 4.6 + Math.abs(Math.sin(t * 3)) * 0.55; }
+    if (this.flecha) {
+      const ve = S.locks.every(Boolean) && !S.chestOpened && !this.lidOpen;
+      // Cuando aparece la flecha: un brillito suave, y se van bajando los sonidos de La caída (los va a necesitar pronto)
+      if (ve && !this.flecha.visible && typeof Sonido !== 'undefined') { Sonido.fx('brillo-flecha', { vol: 0.5, varia: 0 }); Sonido.cargar('caida'); }
+      this.flecha.visible = ve; this.flecha.position.y = 4.6 + Math.abs(Math.sin(t * 3)) * 0.55;
+    }
     this.rings.forEach((r, i) => { r.rotation.x = t * (0.7 + i * 0.4); r.rotation.y = t * (0.5 + i * 0.3); });
     this.orb.position.y = this.ISL.oracle.y + 2.3 + Math.sin(t * 1.5) * 0.15;
     if (S.chestOpened) this.portalDisc.material.color.setHSL((t * 0.15) % 1, 0.9, 0.6);
@@ -603,6 +608,7 @@ const Ep1 = {
     const S = Save.data.ep1; const first = !S.locks[i];
     S.locks[i] = true; Save.commit(); this.refresh();
     if (!first) return;
+    if (typeof Sonido !== 'undefined') Sonido.fx('candado', { vol: 0.7 });
     Sfx.unlock(); G.puff('🔓', G.player.pos.clone().add(new V3(0, 2.2, 0)), 5, 0.8);
     UI.toast(S.locks.every(Boolean) ? '🔓 ¡Los 3 candados abiertos! Vuelve al cofre 🎁' : `🔓 ¡Candado ${i + 1} abierto!`, 3200);
   },
@@ -670,6 +676,8 @@ const Ep1 = {
       // Cada caricia (un tramo de sobada) le sube el cariño, con corazoncitos
       if (s.ac > 0.7) {
         s.ac = 0; pt.love = Math.min(100, pt.love + 5); Sfx.love(); G.puff('💖', cabeza.clone().add(new V3(0, 0.5, 0)), 1, 0.4);
+        // Su sonidito (ronroneo, gemidito…) sin repetirse a cada rato
+        if (typeof Sonido !== 'undefined' && G.time - (pt.sonT || -9) > 2.2) { pt.sonT = G.time; Sonido.mascota(pt.type, pt.grp.position, true); }
         pt.card.querySelector('.bar i').style.width = pt.love + '%';
         const b = pt.card.querySelector('button');
         if (pt.love >= 100 && b.disabled) { b.disabled = false; Sfx.unlock(); UI.toast(`${CONFIG.MASCOTAS[pt.type].emoji} ¡${CONFIG.MASCOTAS[pt.type].nombre} te adora! Ya puedes adoptarla`, 2600); }
@@ -715,6 +723,7 @@ const Ep1 = {
     pt.love = Math.min(100, pt.love + (feed ? 14 : 9)); pt.hop = feed ? 0 : 0.6;
     const pos = pt.grp.position.clone().add(new V3(0, 1.3, 0));
     if (feed) { Sfx.nom(); G.puff(pt.type === 'gato' ? '🐟' : pt.type === 'perro' ? '🦴' : '🍓', pos, 2, 0.6); } else { Sfx.love(); G.puff('💖', pos, 3, 0.55); }
+    if (typeof Sonido !== 'undefined' && G.time - (pt.sonT || -9) > 1.2) { pt.sonT = G.time; Sonido.mascota(pt.type, pt.grp.position, !feed && Math.random() < 0.5); }
     pt.card.querySelector('.bar i').style.width = pt.love + '%';
     const b = pt.card.querySelector('button');
     if (pt.love >= 100 && b.disabled) { b.disabled = false; Sfx.unlock(); UI.toast(`${CONFIG.MASCOTAS[pt.type].emoji} ¡${CONFIG.MASCOTAS[pt.type].nombre} te adora! Ya puedes adoptarla`, 2600); }
@@ -724,6 +733,7 @@ const Ep1 = {
     G.scene.remove(pt.grp); this.pets = this.pets.filter(x => x !== pt);
     this.exitPets();
     this.follower = makeFollower(pt.type, false, pt.grp.position.x, this.petY, pt.grp.position.z);
+    if (typeof Sonido !== 'undefined') Sonido.mascota(pt.type, pt.grp.position, false);
     UI.toast(`${CONFIG.MASCOTAS[pt.type].emoji} ¡${CONFIG.MASCOTAS[pt.type].nombre} ahora te sigue a todas partes!`, 3000);
     setTimeout(() => this.unlock(0), 1400);
   },
@@ -732,7 +742,8 @@ const Ep1 = {
   tryChest() {
     const S = Save.data.ep1, n = S.locks.filter(Boolean).length;
     if (n < 3) { Sfx.error(); UI.toast(`🔒 Te faltan ${3 - n} candado${3 - n > 1 ? 's' : ''}`); return; }
-    this.lidOpen = true; Sfx.unlock(); G.puff('✨', new V3(0, 2, 0), 8, 0.8);
+    this.lidOpen = true; G.puff('✨', new V3(0, 2, 0), 8, 0.8);
+    if (!(typeof Sonido !== 'undefined' && Sonido.fx('cofre-abre', { vol: 0.8, varia: 0 }))) Sfx.unlock(); else setTimeout(() => Sfx.unlock(), 350);
     G.busy = true; setTimeout(() => Chest.open(), 700);
   },
 

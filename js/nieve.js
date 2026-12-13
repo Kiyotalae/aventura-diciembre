@@ -134,7 +134,8 @@ const Nieve = {
   /* ------------------------------------------------------- bolas de nieve */
   lanzar() {
     const p = G.player; if (!p || this.cd > 0) return;
-    this.cd = 0.45; p.group.userData.tiro = 1; Sfx.whoosh();
+    this.cd = 0.45; p.group.userData.tiro = 1;
+    if (!(typeof Sonido !== 'undefined' && Sonido.fx('bola-lanza', { vol: 0.55, varia: 0.12 }))) Sfx.whoosh();
     this.S.bolas++;
     setTimeout(() => { if (this.on && G.player === p) this.soltar(p); }, 150);
   },
@@ -168,7 +169,8 @@ const Nieve = {
   },
   golpe(T, pos) {
     this.explota(pos, 14); G.puff('❄️', pos, 3, 0.5);
-    if (T.muneco) { T.muneco.golpe = 1; Sfx.pop(); return; }
+    const pego = typeof Sonido !== 'undefined' && Sonido.fx('bola-golpe', { vol: 0.75, pos, lejos: 30, varia: 0.12 });
+    if (T.muneco) { T.muneco.golpe = 1; if (!pego) Sfx.pop(); return; }
     this.S.aciertos++; Save.commit();
     this.reac.push({ g: T.g, t: 0, dur: 1.1, z0: 0 });
     if (T.golpe) T.golpe();
@@ -207,7 +209,7 @@ const Nieve = {
           if (tp.distanceTo(b.m.position) < (T.r || 0.6) + 0.17) { this.golpe(T, b.m.position.clone()); fin = true; break; }
         }
       }
-      if (!fin) { const s = this.sueloEn(b.m.position.x, b.m.position.z, b.m.position.y + 0.3); if (b.m.position.y < s + 0.1 && s > -1e8) { this.explota(b.m.position, 8); fin = true; } }
+      if (!fin) { const s = this.sueloEn(b.m.position.x, b.m.position.z, b.m.position.y + 0.3); if (b.m.position.y < s + 0.1 && s > -1e8) { this.explota(b.m.position, 8); fin = true; if (typeof Sonido !== "undefined") Sonido.fx("bola-golpe", { vol: 0.4, pos: b.m.position, lejos: 25, rate: 1.15, varia: 0.15 }); } }
       if (fin) { G.scene.remove(b.m); b.m.geometry.dispose(); this.bolas.splice(i, 1); }
     }
     // Animales golpeados: brincan y se sacuden (se suma a su propio movimiento de cada cuadro)

@@ -490,10 +490,12 @@ const Jardin = {
   },
   entrar() {
     const p = G.player; this.vuelta = p.pos.clone();
+    if (typeof Sonido !== 'undefined') Sonido.fx('puerta-madera-abre', { vol: 0.6, rate: 1.25 });
     UI.fade(() => { this.dentro = true; this.talla(false); G.teleport(this.X0, 0.3, 3.2); G.cam.yaw = 0; G.cam.pitch = 0.4; G.cam.dist = 7; UI.hint('Tu casita por dentro 🧸'); this.hud(); });
     Correo.enviar('jardin_casita', 'Se hizo pequeña y entró a la casita del Jardín 🏠', { mensaje: 'Entró al interior de la casita.' }, 60000);
   },
   salirCasa() {
+    if (typeof Sonido !== 'undefined') Sonido.fx('puerta-madera-cierra', { vol: 0.55, rate: 1.25 });
     UI.fade(() => { const v = this.vuelta || new V3(-11, 0.3, -5); this.dentro = false; G.teleport(v.x, 0.3, v.z + 0.8); this.talla(true); this.hud(); });
   },
   plantar() {
@@ -526,7 +528,7 @@ const Jardin = {
     // Apolo: al acariciarlo por primera vez se queda con ella para siempre
     if (c.apolo && !Apolo.activo()) { c.ido = true; G.scene.remove(c.g); this.cats = this.cats.filter(x => x !== c); Apolo.adoptar(c.g.position.clone()); return; }
     if (c.mila) return this.cargar(c);
-    c.joy = 1.6; c.hop = 1; Sfx.love(); if (Sfx.meow) Sfx.meow(); G.puff('💕', c.g.position.clone().add(new V3(0, 1, 0)), 5, 0.5); UI.toast(`${c.def.nombre} ronronea 💕`, 1600); },
+    c.joy = 1.6; c.hop = 1; Sfx.love(); if (!(typeof Sonido !== 'undefined' && Sonido.fx('ronroneo', { vol: 0.6, pos: c.g.position, lejos: 20 })) && Sfx.meow) Sfx.meow(); G.puff('💕', c.g.position.clone().add(new V3(0, 1, 0)), 5, 0.5); UI.toast(`${c.def.nombre} ronronea 💕`, 1600); },
   // 🐾 Mila: ella la carga en el pecho; a los segundos Mila trepa y se le sienta en el hombro
   cargar(c) {
     if (this.small) { UI.toast('Estás muy chiquita para cargarla 🙈 Vuelve a tu tamaño', 2200); return; }

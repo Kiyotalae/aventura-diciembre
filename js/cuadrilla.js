@@ -104,6 +104,11 @@ const Cuadrilla = {
   // Todo suena según qué tan cerca esté ella
   son(n, p) {
     if (!G.player) return; const d = G.player.pos.distanceTo(p), v = Math.pow(clamp(1 - d / 34, 0, 1), 1.5); if (v < 0.02) return;
+    // Sonido de verdad (con volumen por distancia y de qué lado viene); si todavía no carga, el sintetizado
+    const REAL = { martillo: ['martillo', 0.75], llave: ['llave', 0.6], golpe: ['impacto-fuerte', 0.75], cascajo: ['escombros', 0.55], miau: ['miau', 0.6],
+      maullon: ['miau-dolor', 0.85], claxon: ['pickup-claxon', 0.6], cruje: ['crujido', 0.7], tabla: ['tabla', 0.6], zafa: ['cable-gancho', 0.6],
+      freno: ['pickup-freno', 0.55], puerta: ['pickup-puerta', 0.6] }[n];
+    if (REAL && typeof Sonido !== 'undefined' && Sonido.fx(REAL[0], { vol: REAL[1], pos: p, lejos: 40, varia: 0.1, rate: n === 'zafa' ? 1.4 : n === 'miau' ? 1.1 : 1 })) return;
     const r = 0.92 + Math.random() * 0.16;
     if (n === 'martillo') { Sfx.tone(900 * r, 0.05, 'square', 0.05 * v); Sfx.noise(0.06, 0.2 * v, 0, 1900 * r, 'bandpass'); }
     else if (n === 'llave') { Sfx.tone(1700 * r, 0.04, 'square', 0.03 * v); Sfx.tone(2300 * r, 0.05, 'triangle', 0.04 * v); }
@@ -228,7 +233,9 @@ const Cuadrilla = {
     this.hace(tl, 4.9, M, 'saluda', '🛻', 1.6); this.voltea(tl, 4.9, M, X, 8.4);
     // Faro le dice dónde parar
     this.ir(tl, 2, F, -20.2, 10.2, 2.1); this.voltea(tl, 5, F, X - 8, 8.4); this.hace(tl, 5, F, 'senala', '✋', 1.6);
+    tl.call(() => this.son('freno', tr.position), null, 6.3);
     tl.call(() => { this.motor = 0.35; this.son('tabla', tr.position); }, null, 7);
+    tl.call(() => this.son('puerta', tr.position), null, 7.5);
     this.ir(tl, 5.4, C, -19.4, 10.9, 2.6); this.ir(tl, 5.9, M, -18.6, 11.5, 2.6);
     let t = 8.6, fin = t;
     [C, M].forEach((q, i) => {
@@ -347,14 +354,18 @@ const Cuadrilla = {
     if (dist < 80) GatoRugby.girarHelices(h, dt);
     // Aspas: más fuertes mientras más cerca (solo si no hay una ventana abierta)
     this.rotT -= dt;
-    if (this.rotT <= 0) { this.rotT = 0.12; const d = hp.distanceTo(p); if (d < 45) Sfx.noise(0.07, 0.11 * Math.pow(1 - d / 45, 1.4), 0, 170, 'lowpass'); }
+    const So = typeof Sonido !== 'undefined' && Sonido.ctx ? Sonido : null;
+    if (So && !this.cargoSon && dist < 70) { this.cargoSon = true; So.cargar('cuadrilla'); }   // sus sonidos se bajan hasta que ella se acerca
+    if (So) So.bucle('cq-heli', 'heli-loop', 0.55, { pos: hp, lejos: 50 });
+    if (this.rotT <= 0) { this.rotT = 0.12; const d = hp.distanceTo(p); if (d < 45 && !(So && So.buf['heli-loop'])) Sfx.noise(0.07, 0.11 * Math.pow(1 - d / 45, 1.4), 0, 170, 'lowpass'); }
 
     // Pickup
     if (this.troca.visible) {
       const x = this.troca.position.x, vt = (x - (this._tx == null ? x : this._tx)) / Math.max(dt, 1e-3); this._tx = x;
       this.troca.userData.ruedas.forEach(w => { w.rotation.x += vt * dt / 0.42; });
       this.motT = (this.motT || 0) - dt;
-      if (this.motT <= 0 && this.motor) { this.motT = 0.15; const d = this.troca.position.distanceTo(p), q = clamp(1 - d / 45, 0, 1); if (q > 0.02) Sfx.tone(46 + Math.min(40, Math.abs(vt) * 3), 0.17, 'sawtooth', 0.045 * q * this.motor); }
+      if (So) So.bucle('cq-motor', 'pickup-motor-loop', this.motor ? 0.6 * this.motor : 0, { pos: this.troca.position, lejos: 45, rate: 0.85 + Math.min(0.5, Math.abs(vt) * 0.03) });
+      if (this.motT <= 0 && this.motor && !(So && So.buf['pickup-motor-loop'])) { this.motT = 0.15; const d = this.troca.position.distanceTo(p), q = clamp(1 - d / 45, 0, 1); if (q > 0.02) Sfx.tone(46 + Math.min(40, Math.abs(vt) * 3), 0.17, 'sawtooth', 0.045 * q * this.motor); }
       if (Math.abs(vt) > 2 && Math.random() < dt * 9) this.polvo(x - Math.sign(vt) * 2, 0.15, 8.4, 1, 0.6);
     } else this._tx = null;
 
