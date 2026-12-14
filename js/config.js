@@ -394,7 +394,7 @@ const CONFIG = {
 
   /* --- Carta del Cofre del 24 --- */
   CARTA_24:
-`Mi amor:
+`Daniela:
 
 ¡Feliz Nochebuena! 🎄
 
@@ -406,7 +406,7 @@ Gracias por este año, por tu risa y por haber estado ahi aun tu ya no queiendol
 
 Pero esto todavía no termina… el Portal del 31 te está esperando. 🌀
 
-Con todo mi amor 💖`,
+Para ti, la más linda 💖`,
 
   /* --- Cuponera del 24 --- */
   CUPONES: [
@@ -424,15 +424,15 @@ Con todo mi amor 💖`,
 
   /* --- Mensaje y regalo final del 31 --- */
   MENSAJE_FINAL_31:
-`¡Feliz Año Nuevo, mi amor! 🎆
+`¡Feliz Año Nuevo, Daniela! 🎆
 
 Atrapaste a todos los intrusos y llegaste al final de verdad.
 
 Mira a tu alrededor: tu mascota creció contigo, tu dibujo está en el lugar de honor y guardé cada palabra que le dijiste al Oráculo.
 
-Que el año que empieza nos encuentre igual que este juego: juntos, riéndonos y pasando de nivel.
+Que el año que empieza te encuentre igual que este juego: riéndote y pasando de nivel.
 
-Te amo. 💛`,
+Sigue así de linda. 💛`,
 
   REGALO_31: {
     icono: '🎁',
