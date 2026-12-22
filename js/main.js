@@ -124,6 +124,7 @@ const Main = {
     Save.load();
     $('#start-title').textContent = CONFIG.TITULO; $('#start-sub').textContent = CONFIG.SUBTITULO; document.title = '🎁 ' + CONFIG.TITULO;
     if (Caida.esPrueba()) Caida.prepararPrueba();          // index.html?prueba=caida
+    if (Casa.prueba()) Casa.prepararPrueba();              // index.html?prueba=casa
     G.init(); Input.init(); Paint.init(); Admin.init(); Visor.init();
     // Pide al navegador que no borre su progreso aunque le falte espacio
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
@@ -145,6 +146,7 @@ const Main = {
     $('#btn-start').addEventListener('click', () => {
       Sfx.init(); Sfx.unlock(); Sonido.iniciar(); UI.hide('ov-start');
       if (Caida.prueba) { G.go('lobby'); return; }          // prueba de La caída: directo al lobby, sin intro ni avisos
+      if (Casa.prueba()) { G.go("jardin"); Casa.entrarPrueba(); return; }   // prueba de la casita: directo adentro
       Despertar.preparar(); this.route();
     });
     // Mascotas

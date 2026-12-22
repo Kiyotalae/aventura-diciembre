@@ -462,29 +462,13 @@ const Jardin = {
   X0: 300,
   interior() {
     const S = G.scene, X = this.X0, inv = () => new THREE.MeshBasicMaterial({ visible: false });
-    G.addBox(X, -0.5, 0, 14, 1, 11, 0xe7a6c6);
-    for (let i = 0; i < 7; i++) put(box(0.06, 0.02, 11, 0xe9a9c8), X - 6 + i * 2, 0.01, 0, S);
+    // Piso y límites para caminar (invisibles). Lo que se ve —piso, paredes y muebles— lo arma Casa (js/casa.js)
+    // y se puede cambiar con «Editar casa»; las piezas originales están en Casa.ORIGINALES.
+    G.addBox(X, -0.5, 0, 14, 1, 11, 0, { material: inv() });
     [[X, -6, 16, 1], [X, 6, 16, 1], [X - 7.5, 0, 1, 13], [X + 7.5, 0, 1, 13]].forEach(w => G.addBox(w[0], 5, w[1], w[2], 12, w[3], 0, { material: inv() }));
-    put(box(14, 6, 0.4, 0xe8d6ff), X, 3, -5.7, S); put(box(0.4, 6, 11, 0xdcc6ff), X - 7.2, 3, 0, S); put(box(0.4, 6, 11, 0xdcc6ff), X + 7.2, 3, 0, S);
-    put(box(14, 1, 0.1, 0xff9ad5), X, 0.5, -5.45, S);
-    // Camita con cobija morada y almohada
-    G.addBox(X - 4.4, 0.45, -3.6, 3.4, 0.9, 3.6, 0xffffff); put(box(3.5, 0.3, 2.4, 0xb98cff), X - 4.4, 1.0, -3.0, S); put(box(2.2, 0.35, 0.9, 0xffe3f4), X - 4.4, 1.05, -4.8, S);
-    put(box(3.6, 1.8, 0.25, 0xff9ad5), X - 4.4, 1.2, -5.4, S);
-    [[X - 5.3, 1.25, -4.6, 0, 0xffd1ec], [X - 3.6, 1.25, -4.6, 1, 0xfff0b8]].forEach(p => { const o = Lugares.peluche(p[3], p[4]); o.position.set(p[0], p[1], p[2]); o.scale.setScalar(0.9); S.add(o); });
-    // Alfombra, montaña de peluches y mesita con té
-    put(new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 0.05, 28), mat(0xffffff)), X + 0.5, 0.03, 0.6, S); put(new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 0.06, 28), mat(0xffc6e2)), X + 0.5, 0.04, 0.6, S);
-    [[4.6, -3.8, 0, 0xcbb2ff, 1.7], [5.6, -2.9, 1, 0xffd1ec, 1.3], [3.6, -4.2, 1, 0xffffff, 1.2], [5.4, -4.4, 0, 0xfff0b8, 1.5], [4.4, -2.7, 0, 0xffb6dd, 1.0]].forEach((p, i) => { const o = Lugares.peluche(p[2], p[3]); o.position.set(X + p[0], 0.05, p[1]); o.scale.setScalar(p[4]); o.rotation.y = -0.5 + i * 0.2; S.add(o); });
-    G.addBox(X + 5, 0.4, 2.6, 1.6, 0.8, 1.6, 0xffffff); const tz = G.emojiSprite('☕', 0.7); tz.position.set(X + 5, 1.3, 2.6); S.add(tz);
-    // Ventana con luna, su dibujo enmarcado y guirnalda de luces
-    put(new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.2, 0.1), glow(0x3a2a6a)), X + 1.2, 3.6, -5.45, S); put(box(2.9, 0.16, 0.2, 0xffffff), X + 1.2, 2.45, -5.4, S); put(box(0.12, 2.2, 0.16, 0xffffff), X + 1.2, 3.6, -5.4, S);
-    const lu = G.emojiSprite('🌙', 0.9); lu.position.set(X + 1.8, 4, -5.3); S.add(lu);
-    const D = Save.data.ep1.drawings || [], dib = D[0] || D[2] || Save.data.ep1.drawing;
-    put(box(2.3, 2.3, 0.14, 0xffd54a), X + 4.6, 3.7, -5.42, S);
-    if (dib) { const pm = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: G.imageTex(dib) })); pm.position.set(X + 4.6, 3.7, -5.33); S.add(pm); }
-    else { const ph = G.emojiSprite('🎨', 1.3); ph.position.set(X + 4.6, 3.7, -5.3); S.add(ph); }
-    this.guir = []; for (let i = 0; i < 13; i++) this.guir.push(put(new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), glow([0xff7fbf, 0xffe08a, 0xb98cff, 0x8fe9ff][i % 4])), X - 6.4 + i * 1.07, 5.5 - Math.sin(i / 12 * Math.PI) * 0.6, -5.4, S));
+    Casa.montar();
     const pl = new THREE.PointLight(0xffc9e6, 0.25, 20); pl.position.set(X, 4, 1); S.add(pl);
-    Lugares.rotulo('🏠 Tu casita por dentro', 'Todo aquí es de tu tamaño', X, 5.2, 2, 0.6);
+    const antes = S.children.length; Lugares.rotulo('🏠 Tu casita por dentro', 'Toca «Editar casa» y ponla a tu gusto', X, 5.2, 2, 0.6); this.rotCasa = S.children.slice(antes);
     put(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.06, 1.2), glow(0xffe08a)), X, 0.04, 4.9, S);
     G.addInteract({ x: X, y: 0, z: 4.6, r: 2, icon: '🚪', label: 'Salir de la casita', cls: 'blue', fn: () => this.salirCasa() });
   },
@@ -566,7 +550,6 @@ const Jardin = {
     // Salir caminando por el arco de flores
     if (p && !this.saliendo && !this.dentro && p.pos.z > 19.25 && Math.abs(p.pos.x) < 1.7) { this.saliendo = true; G.go('lobby', { at: 'jardin' }); }
     this.cartas.forEach((g, i) => { g.rotation.z = Math.sin(t * 1.3 + i) * 0.16; g.rotation.x = Math.sin(t * 1.1 + i * 2) * 0.1; });
-    this.guir.forEach((b, i) => b.scale.setScalar(1 + Math.sin(t * 3 + i * 1.7) * 0.25));
     this.band.rotation.z = lerp(this.band.rotation.z, this.bandUp ? 0 : -1.5, Math.min(1, dt * 5));
     this.cats.forEach(c => {
       if (c.carga) return this.milaCarga(c, dt);
@@ -584,17 +567,18 @@ const Jardin = {
     this.luc.forEach((o, i) => { a[i * 3] = o.x + Math.sin(t * 0.5 + o.ph) * 1.2; a[i * 3 + 1] = o.y + Math.sin(t * 0.8 + o.ph * 2) * 0.5; a[i * 3 + 2] = o.z + Math.cos(t * 0.4 + o.ph) * 1.2; });
     this.lucP.geometry.attributes.position.needsUpdate = true; this.lucP.material.opacity = (0.65 + Math.sin(t * 2.2) * 0.25) * clamp(noche * 1.4, 0, 1); this.lucP.visible = noche > 0.15;
     Nieve.update(dt); if (Nieve.copos) Nieve.copos.visible = !this.dentro;
+    Casa.update(dt);
   },
   actions() {
     const I = this.ITEMS[this.sel];
     const mila = (this.cats || []).some(c => c.carga) ? [{ id: 'bajarMila', icon: '🐾', label: 'Bajar a Mila', key: 'KeyG', cls: 'blue', fn: () => this.bajar() }] : [];
-    if (this.dentro) return Lugares.acciones(mila);
+    if (this.dentro) return Lugares.acciones(mila.concat([{ id: "editarCasa", icon: "🛠️", label: "Editar casa", key: "KeyC", cls: "gold", fn: () => UI.fade(() => CasaEditor.entrar()) }]));
     return Lugares.acciones(mila.concat([
       { id: 'talla' + this.small, icon: this.small ? '🔼' : '🔽', label: this.small ? 'Tamaño normal' : 'Hacerme pequeña', key: 'KeyR', cls: 'gold', fn: () => this.talla(!this.small) },
       { id: 'plant' + this.sel, icon: I[0], label: 'Plantar', key: 'KeyF', cls: 'green', fn: () => this.plantar() },
       { id: 'sel' + this.sel, icon: '🔁', label: 'Cambiar', key: 'KeyQ', cls: 'dark', fn: () => { this.sel = (this.sel + 1) % this.ITEMS.length; Sfx.click(); UI.toast(this.ITEMS[this.sel].join(' '), 1100); } }
     ].concat(Nieve.acciones())));
   },
-  exit() { Lugares.close(); G.cam.head = 1.5; G.cam.zoom = 1; GuatemalaWorldSync.desmontar(); }
+  exit() { Casa.desmontar(); Lugares.close(); G.cam.head = 1.5; G.cam.zoom = 1; GuatemalaWorldSync.desmontar(); }
 };
 G.modes.jardin = Jardin;
