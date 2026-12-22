@@ -284,6 +284,10 @@ const Avatar3D = {
       const hd = mid[mid.length - 1], neck = new V3(mx(hd.b), hd.b.min.y + 0.02 * h, mz(hd.b)), gh = piv('head', neck, o);
       hang(hd.m, neck, gh);
       o.children.slice().forEach(m => { if (m.isMesh && !/^Player/i.test(m.name)) hang(m, neck, gh); });
+      // Flexión de cintura independiente de las piernas, neutra fuera de casa.
+      const waist = piv('cintura', new V3(0, box.min.y + .43 * h, 0), o);
+      this.cintura = waist.position.clone();
+      o.children.slice().forEach(m => { if (m !== waist && !/^leg/.test(m.name)) { m.position.sub(waist.position); waist.add(m); } });
       return true;
     } catch (e) { console.warn('[avatar 3D] sin articulación:', e); return false; }
   },
@@ -295,6 +299,8 @@ const Avatar3D = {
     let j = model.userData.j;
     if (!j) { j = model.userData.j = {}; this.JOINTS.forEach(n => { j[n] = model.getObjectByName(n); }); }
     p = p || {};
+    if (!j.cintura) j.cintura = model.getObjectByName('cintura');
+    if (j.cintura) j.cintura.rotation.x = -(p.inclina || 0);
     const e = this._e || (this._e = new THREE.Euler()), q = this._q || (this._q = new THREE.Quaternion());
     this.JOINTS.forEach(n => {
       const g = j[n]; if (!g) return;
@@ -308,12 +314,23 @@ const Avatar3D = {
   alcanza(p, k, meta, polo) {
     const B = this.huesos && this.huesos[k]; if (!B || !this.tpl) return p;
     const s = this.tpl.scale.x, o = this.tpl.children[0].children[0].position;
-    const T = new V3(-meta[0] / s - o.x, meta[1] / s - o.y, -meta[2] / s - o.z), D = T.sub(B.S);
+    const T = new V3(-meta[0] / s - o.x, meta[1] / s - o.y, -meta[2] / s - o.z);
+    if (p.inclina && this.cintura) T.sub(this.cintura).applyAxisAngle(new V3(1,0,0), p.inclina).add(this.cintura);
+    const D = T.sub(B.S);
     const u = B.E.clone().sub(B.S), l = B.H.clone().sub(B.E), X = new V3(1, 0, 0), v = new V3();
     const en = a => v.copy(l).applyAxisAngle(X, a).add(u).length();
     let a0 = 0, a1 = 2.5; const d = D.length();
     if (d >= en(0)) a1 = 0; else for (let i = 0; i < 18; i++) { const m = (a0 + a1) / 2; if (en(m) > d) a0 = m; else a1 = m; }
     en(a1);
+    const q2=new THREE.Quaternion().setFromAxisAngle(X,a1);
+    if(p.inclina && d<v.length()-1e-5){
+      // Al recoger la hoja el antebrazo se pliega también hacia dentro. La longitud
+      // de cada hueso se conserva incluso en la esquina más cercana a la muñeca.
+      const w=l.clone().applyQuaternion(q2),eje=w.clone().cross(u).negate().normalize();
+      const ang=Math.acos(clamp((d*d-u.lengthSq()-l.lengthSq())/(2*u.length()*l.length()),-1,1));
+      q2.premultiply(new THREE.Quaternion().setFromAxisAngle(eje,ang-w.angleTo(u)));
+      v.copy(l).applyQuaternion(q2).add(u);
+    }
     const dir = D.clone().normalize(), q1 = new THREE.Quaternion().setFromUnitVectors(v.clone().normalize(), dir);
     // Gira el brazo sobre la línea hombro-mano hasta que el codo apunte al polo
     const P = new V3(-(polo || [0, -1, 0])[0], (polo || [0, -1, 0])[1], -(polo || [0, -1, 0])[2]); P.addScaledVector(dir, -P.dot(dir));
@@ -322,7 +339,7 @@ const Avatar3D = {
       P.normalize(); c.normalize(); const ang = Math.atan2(new V3().crossVectors(c, P).dot(dir), c.dot(P));
       q1.premultiply(new THREE.Quaternion().setFromAxisAngle(dir, ang));
     }
-    p[k + 'q'] = q1; p[k + '2q'] = new THREE.Quaternion().setFromAxisAngle(X, a1);
+    p[k + 'q'] = q1; p[k + '2q'] = q2;
     return p;
   },
 

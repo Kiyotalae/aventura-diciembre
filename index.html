@@ -7,8 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1b1035">
 <title>🎁 Tu Aventura de Diciembre</title>
-<link rel="stylesheet" href="css/style.css?v=30">
-<link rel="stylesheet" href="css/casa.css?v=30">
+<link rel="stylesheet" href="css/style.css?v=31">
+<link rel="stylesheet" href="css/casa.css?v=32">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -217,6 +217,7 @@
 </div>
 
 <div id="load-err" class="overlay center solid"><div class="start-box"><h1>😿 Sin conexión</h1><p>No se pudo cargar el motor 3D. Revisa tu internet y recarga la página.</p></div></div>
+<div id="gl-err" class="overlay center solid"><div class="start-box"><h1>🎨 Se apagaron los gráficos</h1><p>El teléfono o el navegador dejó de dibujar en 3D (pasa cuando hay muchas apps abiertas o poca memoria). Tu progreso y tu casa están guardados.</p><button class="btn big" onclick="location.reload()">Reintentar</button><p class="tiny">Si vuelve a pasar: cierra otras apps o pestañas y revisa que el navegador esté actualizado.</p></div></div>
 <div id="fade"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -225,29 +226,41 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script>if(!window.THREE){document.getElementById('load-err').classList.add('on');document.getElementById('ov-start').classList.remove('on');}</script>
-<script src="js/config.js?v=30"></script>
-<script src="js/core.js?v=30"></script>
-<script src="js/roblox.js?v=30"></script>
-<script src="js/mundo.js?v=30"></script>
-<script src="js/pastel.js?v=30"></script>
-<script src="js/ep1.js?v=30"></script>
-<script src="js/ep2.js?v=30"></script>
-<script src="js/room.js?v=30"></script>
-<script src="js/cielo.js?v=30"></script>
-<script src="js/ciudad.js?v=30"></script>
-<script src="js/barrios.js?v=30"></script>
-<script src="js/apolo.js?v=30"></script>
-<script src="js/nieve.js?v=30"></script>
-<script src="js/lugares.js?v=30"></script>
-<script src="js/casa-piezas.js?v=30"></script>
-<script src="js/casa.js?v=30"></script>
-<script src="js/casa-editor.js?v=30"></script>
-<script src="js/casa-ui.js?v=30"></script>
-<script src="js/despertar.js?v=30"></script>
-<script src="js/gatorugby.js?v=30"></script>
-<script src="js/cuadrilla.js?v=30"></script>
-<script src="js/audio.js?v=30"></script>
-<script src="js/caida.js?v=30"></script>
-<script src="js/main.js?v=30"></script>
+<script src="js/config.js?v=31"></script>
+<script src="js/core.js?v=32"></script>
+<script src="js/roblox.js?v=32"></script>
+<script src="js/mundo.js?v=32"></script>
+<script src="js/pastel.js?v=31"></script>
+<script src="js/ep1.js?v=31"></script>
+<script src="js/ep2.js?v=31"></script>
+<script src="js/room.js?v=31"></script>
+<script src="js/cielo.js?v=31"></script>
+<script src="js/ciudad.js?v=31"></script>
+<script src="js/barrios.js?v=31"></script>
+<script src="js/apolo.js?v=31"></script>
+<script src="js/nieve.js?v=31"></script>
+<script src="js/lugares.js?v=31"></script>
+<script src="js/casa-piezas.js?v=31"></script>
+<script src="js/casa-vivas.js?v=32"></script>
+<script src="js/casa.js?v=32"></script>
+<script src="js/casa-casas.js?v=31"></script>
+<script src="js/casa-planos.js?v=31"></script>
+<script src="js/casa-comida.js?v=32"></script>
+<script src="js/casa-acciones.js?v=32"></script>
+<script src="js/casa-medidor.js?v=32"></script>
+<script src="js/casa-gestos.js?v=32"></script>
+<script src="js/casa-platos.js?v=32"></script>
+<script src="js/casa-recetas.js?v=32"></script>
+<script src="js/casa-preparar.js?v=32"></script>
+<script src="js/casa-usos.js?v=32"></script>
+<script src="js/casa-editor.js?v=31"></script>
+<script src="js/casa-ui.js?v=31"></script>
+<script src="js/casa-mis.js?v=31"></script>
+<script src="js/despertar.js?v=31"></script>
+<script src="js/gatorugby.js?v=31"></script>
+<script src="js/cuadrilla.js?v=31"></script>
+<script src="js/audio.js?v=31"></script>
+<script src="js/caida.js?v=31"></script>
+<script src="js/main.js?v=31"></script>
 </body>
 </html>

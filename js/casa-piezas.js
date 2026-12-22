@@ -85,13 +85,15 @@ const CasaMat = {
   // n: nombre, tx: textura, m: metros que mide la textura, b: brillo, o: opacidad, env: refleja, neon: brilla sola
   LISTA: {
     liso: { n: 'Mate' }, plastico: { n: 'Plástico', b: 55 }, madera: { n: 'Madera', tx: 'madera', m: 1 }, parquet: { n: 'Parquet', tx: 'parquet', m: 1.6, b: 12 }, tablas: { n: 'Tablas', tx: 'tablas', m: 1.4 },
-    metal: { n: 'Metal', b: 85, env: 0.55 }, dorado: { n: 'Metal cepillado', tx: 'cepillo', m: 0.5, b: 70, env: 0.35 }, vidrio: { n: 'Vidrio', b: 95, o: 0.32, env: 0.35 }, transparente: { n: 'Transparente', b: 20, o: 0.45 },
+    metal: { n: 'Metal', b: 85, env: 0.55 }, dorado: { n: 'Metal cepillado', tx: 'cepillo', m: 0.5, b: 70, env: 0.35 }, vidrio: { n: 'Vidrio', b: 95, o: 0.32, env: 0.35 }, ventana: { n: 'Cristal de ventana', b: 95, o: 0.24, env: 0.35 }, transparente: { n: 'Transparente', b: 20, o: 0.45 },
     tela: { n: 'Tela', tx: 'tela', m: 0.25 }, peluche: { n: 'Peluche', tx: 'peluche', m: 0.45 }, marmol: { n: 'Mármol', tx: 'marmol', m: 1.8, b: 60, env: 0.08 }, ladrillo: { n: 'Ladrillo', tx: 'ladrillo', m: 1.2 },
     cemento: { n: 'Cemento', tx: 'cemento', m: 1.5 }, piedra: { n: 'Piedra', tx: 'piedra', m: 1.6 }, ceramica: { n: 'Cerámica', b: 80, env: 0.16 }, azulejo: { n: 'Azulejo', tx: 'azulejo', m: 0.8, b: 60, env: 0.06 }, ajedrez: { n: 'Cuadros', tx: 'ajedrez', m: 1, b: 40 },
     neon: { n: 'Neón', neon: true }, pasto: { n: 'Pasto', tx: 'pasto', m: 0.9 },
     rayas: { n: 'Tapiz rayas', tx: 'rayas', m: 0.8 }, lunares: { n: 'Tapiz lunares', tx: 'lunares', m: 0.8 }, corazones: { n: 'Tapiz corazones', tx: 'corazones', m: 1 }, flores: { n: 'Tapiz flores', tx: 'flores', m: 1.2 }, estrellas: { n: 'Tapiz estrellas', tx: 'estrellas', m: 1.2 }, nubes: { n: 'Tapiz nubes', tx: 'nubes', m: 1.8 }
   },
-  tex: {}, cache: new Map(), _env: null,
+  tex: {}, cache: new Map(), _env: null, ventanas: [], _br: 0,
+  // De noche y vistas desde afuera, las ventanas de las casas se ven con la luz prendida
+  brillan(k, dt) { const a = this._br, b = this._br = Math.abs(k - a) < 0.01 ? k : lerp(a, k, 1 - Math.exp(-dt * 5)); if (a === b && this._nv === this.ventanas.length) return; this._nv = this.ventanas.length; this.ventanas.forEach(m => { m.emissive.setHex(0xffb75c).multiplyScalar(b * 0.92); m.color.copy(m._c || (m._c = m.color.clone())).lerp(this._ma || (this._ma = new THREE.Color(0x3a2a1c)), b); m.opacity = lerp(m._o, 0.86, b); m.reflectivity = m._env * (1 - b); }); },
   // Texturas en gris claro: el color elegido las tiñe
   textura(t) {
     if (this.tex[t]) return this.tex[t];
@@ -139,7 +141,7 @@ const CasaMat = {
     else if (r.b > 0.5 || M.env) {
       const s = r.b / 100; Object.assign(base, { shininess: 6 + s * s * 140, specular: new THREE.Color(1, 1, 1).multiplyScalar(0.08 + s * 0.5) });
       if (M.env) { base.envMap = this.env(); base.combine = THREE.MixOperation; base.reflectivity = M.env * (0.4 + 0.6 * s); }
-      m = new THREE.MeshPhongMaterial(base);
+      m = new THREE.MeshPhongMaterial(base); if (r.m === 'ventana') { m._o = m.opacity; m._env = m.reflectivity; this.ventanas.push(m); }
     } else m = new THREE.MeshLambertMaterial(base);
     if (junto) m.defines = Object.assign({}, m.defines, { JUNTO: '' });
     if (M.tx && !M.neon) this.triplanar(m, this.textura(M.tx), 1 / (M.m * r.k));
@@ -165,7 +167,11 @@ const CasaCat = {
   ['deco', '🖼️', 'Decoraciones'], ['luz', '💡', 'Iluminación'], ['plantas', '🪴', 'Plantas'], ['mini', '🐜', 'Objetos en miniatura'], ['figuras', '🔷', 'Figuras geométricas'], ['basica', '🧱', 'Construcción básica'], ['fav', '⭐', 'Favoritos'], ['mias', '🧰', 'Objetos personalizados']],
   T: {}, orden: [],
   // op: { donde: 'pared'|'techo', col: 0 (se atraviesa), huecos: 1 (choca pieza por pieza), luz: {...}, hoja: {...}, extra(g), oculto, tam }
-  pon(id, n, cat, sl, p, op) { this.T[id] = Object.assign({ id, n, cat: cat.split(' '), sl, p }, op || {}); if (!(op && op.oculto)) this.orden.push({ id, t: id }); },
+  // hojas: partes que se abren. Una pieza pertenece a la hoja n si su parte se escribe «puertas@n»; cada hoja trae su bisagra (eje) y su giro (r), deslizamiento (d) o estirón (s).
+  FUNCIONES: { asiento: { n: 'Asiento', i: '🪑' }, cama: { n: 'Cama', i: '🛏️' }, superficie: { n: 'Superficie para platos', i: '🍽️' }, guardar: { n: 'Guardar cosas', i: '🧺' } },
+  pon(id, n, cat, sl, p, op) { const T = this.T[id] = Object.assign({ id, n, cat: cat.split(' '), sl, p }, op || {}); if (T.hoja) { const h = T.hoja; T.hojas = [{ eje: h.eje, r: [0, -1.75, 0] }]; T.p = p.map(q => h.sl.includes(q[1]) ? [q[0], q[1] + '@0'].concat(q.slice(2)) : q); } if (!(op && op.oculto)) this.orden.push({ id, t: id, s: op && op.sIni }); },
+  // Cambia un mueble que ya existe (mismas partes pintables, para que lo ya guardado se siga viendo con sus colores)
+  mejorar(id, p, sl, op) { const T = this.T[id]; if (p) T.p = typeof p === 'function' ? p(T.p) : p; Object.assign(T.sl, sl || {}); Object.assign(T, op || {}); },
   // Versión miniatura de un mueble que ya existe
   mini(t, e) { this.orden.push({ id: t + '~mini', t, s: e, n: this.T[t].n + ' mini', cat: ['mini'] }); },
   // Geometría de un tipo, unida por parte pintable. Se arma una sola vez y la comparten todas las copias.
@@ -177,11 +183,11 @@ const CasaCat = {
       T.p.forEach(q => {
         const [k, sl, m, pos, rot, o] = q, g = CasaGeo.hacer(k, m[0], m[1], m[2], o), M = new THREE.Matrix4(), e = rot || [0, 0, 0];
         M.makeRotationFromEuler(new THREE.Euler(e[0] * Math.PI / 180, e[1] * Math.PI / 180, e[2] * Math.PI / 180)); M.setPosition(pos[0], pos[1], pos[2]); g.applyMatrix4(M); g.computeBoundingBox();
-        T._partes.push({ b: g.boundingBox.clone(), hoja: !!(T.hoja && T.hoja.sl.includes(sl)) }); (por[sl] || (por[sl] = [])).push(g);
+        T._partes.push({ b: g.boundingBox.clone(), hoja: sl.includes('@') }); (por[sl] || (por[sl] = [])).push(g);
       });
       T._g = {}; Object.keys(por).forEach(s => { T._g[s] = CasaGeo.unir(por[s]); });
     }
-    T._bb = new THREE.Box3(); Object.keys(T._g).forEach(s => { const g = T._g[s]; g.computeBoundingBox(); g.computeBoundingSphere(); T._bb.union(g.boundingBox); });
+    T._sl = Array.from(new Set(Object.keys(T._g).map(s => s.split("@")[0]))); T._bb = new THREE.Box3(); Object.keys(T._g).forEach(s => { const g = T._g[s]; g.computeBoundingBox(); g.computeBoundingSphere(); T._bb.union(g.boundingBox); });
     if (T.caja) T._bb.union(new THREE.Box3(new THREE.Vector3(...T.caja[0]), new THREE.Vector3(...T.caja[1])));
     if (!T._partes || !T._partes.length) T._partes = [{ b: T._bb.clone() }];
     return T;

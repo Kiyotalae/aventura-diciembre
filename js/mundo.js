@@ -32,10 +32,26 @@ const GuatemalaWorldSync = {
       return h + m / 60;
     } catch (e) { const d = new Date(); return d.getHours() + d.getMinutes() / 60; }
   },
-  hora() { return this.manual.hora != null ? this.manual.hora : this.horaReal(); },
+  // UNA sola hora para todo lo que se ve. Manda: la prueba del Panel Admin → la que ella eligió en su casa → el reloj real.
+  HORAS: { amanecer: 6.35, dia: 12, atardecer: 17.65, noche: 21.5 }, elegida: null, hv: null, viaje: null,
+  hora() { return this.manual.hora != null ? this.manual.hora : this.elegida && this.HORAS[this.elegida] ? this.HORAS[this.elegida] : this.horaReal(); },
+  elegir(m) { this.elegida = this.HORAS[m] ? m : null; this.chipT = 0; },
+  // Hora que se está viendo: al cambiarla viaja suave hasta la nueva (si se cambia a medio camino, gana la última)
+  horaVista(dt) {
+    const h = this.hora(); if (this.hv == null) { this.hv = this.meta = h; return h; }
+    const corto = d => ((d + 12) % 24 + 24) % 24 - 12;
+    if (Math.abs(corto(h - this.meta)) > 0.2) this.viaje = { de: this.hv, d: corto(h - this.hv), t: 0 };
+    this.meta = h;
+    if (this.viaje) { const v = this.viaje; v.t += dt / 2.6; const k = Math.min(1, v.t), e = k * k * (3 - 2 * k); this.hv = ((v.de + v.d * e) % 24 + 24) % 24; if (k >= 1) { this.viaje = null; this.hv = h; } }
+    else this.hv = h;
+    return this.hv;
+  },
+  // 0 de día, 1 de noche, sin escalón
+  noctur(h) { const ss = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }; return 1 - ss(5, 6.3, h) * (1 - ss(17.7, 19, h)); },
   fase(h) { return h >= 5.5 && h < 7.5 ? 'amanecer' : h >= 7.5 && h < 17 ? 'dia' : h >= 17 && h < 18.5 ? 'atardecer' : 'noche'; },
   llueve() {
     if (this.manual.lluvia != null) return this.manual.lluvia;
+    if (this.elegida) return false;                          // con hora elegida el cielo está despejado; «Real» devuelve el clima de verdad
     const c = this.clima; return !!c && ((c.rain || 0) > 0 || ((c.weather_code || 0) >= 51 && (c.weather_code < 71 || c.weather_code >= 80)));
   },
   async consultar() {
@@ -51,6 +67,7 @@ const GuatemalaWorldSync = {
   },
   etiqueta() {
     const c = this.clima, h = this.hora(), noche = this.fase(h) === 'noche', llueve = this.llueve();
+    if (this.elegida && this.manual.hora == null) return { amanecer: '🌅 Amanecer', dia: '☀️ Día', atardecer: '🌇 Atardecer', noche: '🌙 Noche' }[this.elegida];
     let txt = '— sin datos del clima';
     if (this.manual.lluvia === true) txt = '🌧️ Lluvia (prueba)';
     else if (c) {
@@ -203,7 +220,12 @@ const GuatemalaWorldSync = {
     }
     $('#gt-chip').style.display = 'block'; this.chipT = 0;
   },
-  desmontar() { this.on = false; this.cyber = 0; this.cielo = 0; this.cafe = 0; this.jardin = 0; $('#gt-chip').style.display = 'none'; if (G.renderer) G.renderer.shadowMap.enabled = false; },
+  // Relleno muy tenue con los colores propios del personaje, para que de noche se le vean la cara, el pelo y la ropa
+  relleno(g, k) {
+    if (!g || (this._rell === k && this._rg === g)) return; this._rell = k; this._rg = g;
+    g.traverse(o => { if (!o.isMesh) return; [].concat(o.material).forEach(m => { if (!m || !m.emissive || !m.map) return; if (m.emissiveMap !== m.map) { m.emissiveMap = m.map; m.needsUpdate = true; } m.emissive.setScalar(k); }); });
+  },
+  desmontar() { if (this._rell && this._rg) this.relleno(this._rg, 0); this._rg = null; this.elegida = null; this.hv = null; this.viaje = null; this.on = false; this.cyber = 0; this.cielo = 0; this.cafe = 0; this.jardin = 0; $('#gt-chip').style.display = 'none'; if (G.renderer) G.renderer.shadowMap.enabled = false; },
   // Todo lo que haya en la escena proyecta/recibe sombra (se llama tras construir o añadir cosas)
   marcarSombras(obj) {
     if (!this.sombras) return;
@@ -215,7 +237,7 @@ const GuatemalaWorldSync = {
 
   actualizar(dt, foco) {
     if (!this.on) return;
-    const h = this.hora(), s = this.muestra(h), llueve = this.llueve(), fase = this.fase(h), c = this.clima;
+    const h = this.horaVista(dt), s = this.muestra(h), llueve = this.llueve(), fase = this.fase(h), c = this.elegida ? null : this.clima, nk = this.noctur(h);
     const nublado = llueve || (c && c.cloud_cover > 70 && this.manual.lluvia == null) ? 1 : 0;
     if (nublado) { const gris = new THREE.Color(fase === 'noche' ? 0x10131f : 0x8a93a3); s.arriba.lerp(gris, 0.65); s.horizonte.lerp(gris, 0.5); s.sol *= 0.55; s.estrellas *= 0.15; }
     // Ciudad Cyberpunk: al acercarse a la Casa Negra el cielo se vuelve morado y oscuro, llueve y brillan los neones
@@ -228,9 +250,10 @@ const GuatemalaWorldSync = {
       s.luz.lerp(new THREE.Color(noche ? 0xffc890 : 0xffc285), kcf * 0.6); if (!noche) s.sol = lerp(s.sol, 1.05, kcf); s.amb = lerp(s.amb, noche ? 0.6 : 0.85, kcf);
     }
     if (kj > 0.001) {
-      const noche = fase === 'noche';
-      s.arriba.lerp(new THREE.Color(noche ? 0x0b1834 : 0x4fa8ff), kj * 0.85); s.horizonte.lerp(new THREE.Color(noche ? 0x26445e : 0xe2f6ff), kj * 0.85);
-      s.luz.lerp(new THREE.Color(noche ? 0xa8c4ff : 0xfff2d2), kj * 0.6); if (!noche) s.sol = lerp(s.sol, 1.15, kj); s.amb = lerp(s.amb, noche ? 0.55 : 0.95, kj); s.estrellas = lerp(s.estrellas, noche ? 1 : 0, kj);
+      // Sin escalones entre fases: nk va de 0 (día) a 1 (noche) y de ahí sale el color. Al amanecer y atardecer se respetan los tonos cálidos
+      const m = (d, n) => new THREE.Color(d).lerp(new THREE.Color(n), nk), plano = clamp(Math.min(Math.abs(h - 6.3), Math.abs(h - 17.7)) / 1.3, 0, 1);
+      s.arriba.lerp(m(0x4fa8ff, 0x0b1834), kj * lerp(0.4, 0.85, plano)); s.horizonte.lerp(m(0xe2f6ff, 0x26445e), kj * lerp(0.3, 0.85, plano));
+      s.luz.lerp(m(0xfff2d2, 0xa8c4ff), kj * lerp(0.35, 0.6, plano)); s.sol = lerp(s.sol, lerp(1.15, s.sol, nk), kj * lerp(0.5, 1, plano)); s.amb = lerp(s.amb, lerp(0.95, 0.62, nk), kj); s.estrellas = lerp(s.estrellas, nk * nk, kj);
     }
     if (kc > 0.001) {
       const noche = fase === 'noche';
@@ -241,7 +264,9 @@ const GuatemalaWorldSync = {
       s.arriba.lerp(new THREE.Color(0x12072a), ck * 0.92); s.horizonte.lerp(new THREE.Color(0x3a1452), ck * 0.88);
       s.luz.lerp(new THREE.Color(0xb48cff), ck * 0.65); s.sol *= 1 - ck * 0.55; s.amb *= 1 - ck * 0.38; s.estrellas *= 1 - ck;
     }
-    this.s = s; s.fase = fase; s.llueve = llueve; s.noche = fase === 'noche'; s.neon = Math.max(s.noche || llueve ? 2 : fase === 'atardecer' ? 1.5 : 1, 1 + ck);
+    // Cuando se mete el sol y sale la luna, la luz cambia de lado: baja un instante para que la sombra no brinque
+    if (this.viaje) { const e = Math.min(Math.abs(h - 6), Math.abs(h - 18)); s.sol *= clamp(e / 0.5, 0, 1); }
+    this.s = s; s.nk = nk; s.fase = fase; s.llueve = llueve; s.noche = fase === 'noche'; s.neon = Math.max(s.noche || llueve ? 2 : fase === 'atardecer' ? 1.5 : 1, 1 + ck);
     const U = this.cupula.material.uniforms;
     U.arriba.value.copy(s.arriba); U.abajo.value.copy(s.horizonte);
     this.cupula.position.copy(foco); this.estrellas.position.copy(foco);
@@ -253,7 +278,8 @@ const GuatemalaWorldSync = {
     const dia = h >= 6 && h < 18, ang = (dia ? (h - 6) / 12 : ((h + 6) % 24) / 12) * Math.PI;
     const dir = new V3(-Math.cos(ang), Math.max(0.12, Math.sin(ang)), 0.35).normalize();
     this.sol.color.copy(s.luz); this.sol.intensity = s.sol;
-    this.sol.position.copy(foco).addScaledVector(dir, 120); if (this.sombras) { this.sol.target.position.copy(foco); this.sol.castShadow = s.sol > 0.22; }
+    this.sol.position.copy(foco).addScaledVector(dir, 120); if (this.sombras) { this.sol.target.position.copy(foco); // En la casa mantener estable la variante de iluminación incluso durante el breve cruce sol/luna.
+      this.sol.castShadow = (typeof Jardin !== 'undefined' && !!Jardin.dentro) || s.sol > 0.22; }
     (dia ? this.astroSol : this.astroLuna).position.copy(foco).addScaledVector(dir, 360);
     this.astroSol.visible = false; this.astroLuna.visible = false;   // ya los dibuja el cielo
     // El cielo pinta el sol y la luna en la misma dirección de la luz, con transición suave

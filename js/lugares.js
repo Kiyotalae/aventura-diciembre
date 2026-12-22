@@ -346,7 +346,7 @@ const Jardin = {
     const hemi = new THREE.HemisphereLight(0xffffff, 0x9adca8, 1.0); S.add(hemi);
     const sol = new THREE.DirectionalLight(0xffffff, 0.8); sol.position.set(-8, 16, 10); S.add(sol);
     // Cielo, sol, luna y hora reales (como afuera), con el cielo limpio de la pradera
-    W.montar(S, hemi, sol); W.jardin = 1; W.cafe = 0; W.cyber = 0; W.cielo = 0;
+    if (!Casa._migrada) Casa.migrar(); W.montar(S, hemi, sol); W.elegir(Casa.hora); W.jardin = 1; W.cafe = 0; W.cyber = 0; W.cielo = 0;
     G.addBox(0, -0.5, 0, 42, 1, 42, 0, { material: new THREE.MeshBasicMaterial({ visible: false }) });
     Lugares.bordes(20, 20);
     Barrios.jardinVista(S);
@@ -367,12 +367,13 @@ const Jardin = {
     this.cartaN = E.jardinCarta || 0;
     G.addInteract({ x: 0, y: 0, z: -8, r: 4.6, icon: '💌', label: 'Leer una cartita', fn: () => this.leer() });
     Lugares.rotulo('💌 Arbolito de cartas', 'Acércate y lee una cartita', 0, 8.2, -8, 0.9);
-    this.small = false; this.dentro = false; this.vuelta = null; G.cam.head = 1.5;
+    this.small = false; this.dentro = false; document.body.classList.add("en-jardin"); this.vuelta = null; G.cam.head = 1.5;
     // Casita de jardín lila
     G.addBox(-11, 1.7, -10, 5.4, 3.4, 4.4, 0xe2ccff);
-    const techo = put(cone(4.4, 2.4, 0x9a6cff, 4), -11, 4.6, -10, S); techo.rotation.y = Math.PI / 4; techo.scale.z = 0.85;
+    const n0 = S.children.length - 1, techo = put(cone(4.4, 2.4, 0x9a6cff, 4), -11, 4.6, -10, S); techo.rotation.y = Math.PI / 4; techo.scale.z = 0.85;
     put(box(1.2, 2.1, 0.12, 0xff8fc8), -11, 1.05, -7.76, S); put(new THREE.Mesh(new THREE.BoxGeometry(1, 0.9, 0.1), glow(0xfff3c4)), -9.3, 2.1, -7.76, S); put(new THREE.Mesh(new THREE.BoxGeometry(1, 0.9, 0.1), glow(0xfff3c4)), -12.7, 2.1, -7.76, S);
     [-9.3, -12.7].forEach(x => { put(box(1.3, 0.3, 0.4, 0xffffff), x, 1.45, -7.6, S); [-0.4, 0, 0.4].forEach((o, i) => put(sph(0.17, [0xff8fc8, 0xffe08a, 0xb98cff][i]), x + o, 1.72, -7.6, S)); });
+    this.clasica = S.children.slice(n0);
     const lc = new THREE.PointLight(0xffe2a0, 0.9, 12); lc.position.set(-11, 2.4, -6.4); S.add(lc);
     Lugares.rotulo('🏠 Casita de jardín', 'Hazte pequeña para entrar', -11, 6.9, -9, 0.8);
     G.addInteract({ x: -11, y: 0, z: -7, r: 2.4, icon: '🏠', get label() { return Jardin.small ? 'Entrar a la casita' : 'Es muy chiquita para ti…'; }, cond: () => !this.dentro, fn: () => this.small ? this.entrar() : UI.toast('Toca «Hacerme pequeña» 🔽 y vuelve a intentarlo', 2600) });
@@ -464,18 +465,22 @@ const Jardin = {
     const S = G.scene, X = this.X0, inv = () => new THREE.MeshBasicMaterial({ visible: false });
     // Piso y límites para caminar (invisibles). Lo que se ve —piso, paredes y muebles— lo arma Casa (js/casa.js)
     // y se puede cambiar con «Editar casa»; las piezas originales están en Casa.ORIGINALES.
-    G.addBox(X, -0.5, 0, 14, 1, 11, 0, { material: inv() });
-    [[X, -6, 16, 1], [X, 6, 16, 1], [X - 7.5, 0, 1, 13], [X + 7.5, 0, 1, 13]].forEach(w => G.addBox(w[0], 5, w[1], w[2], 12, w[3], 0, { material: inv() }));
+    // (los límites invisibles también salen de Casa: cambian con cada vivienda)
     Casa.montar();
-    const pl = new THREE.PointLight(0xffc9e6, 0.25, 20); pl.position.set(X, 4, 1); S.add(pl);
+    const pl = this.luzCasa = new THREE.PointLight(0xffc9e6, 0.25, 20); pl.position.set(X, 4, 1); S.add(pl);
     const antes = S.children.length; Lugares.rotulo('🏠 Tu casita por dentro', 'Toca «Editar casa» y ponla a tu gusto', X, 5.2, 2, 0.6); this.rotCasa = S.children.slice(antes);
-    put(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.06, 1.2), glow(0xffe08a)), X, 0.04, 4.9, S);
-    G.addInteract({ x: X, y: 0, z: 4.6, r: 2, icon: '🚪', label: 'Salir de la casita', cls: 'blue', fn: () => this.salirCasa() });
+    this.tapete = put(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.06, 1.2), glow(0xffe08a)), X, 0.04, 4.9, S);
+    G.addInteract({ get x() { return X + Casas.salida()[0]; }, get y() { return G.player ? G.player.pos.y : 0; }, get z() { return Casas.salida()[1]; }, r: 2, icon: '🚪', label: 'Salir al Jardín', cls: 'blue', cond: () => this.dentro && !Casa.visita, fn: () => this.salirCasa() });
+    this.arreglarCasa();
+  },
+  // Lo que depende de qué vivienda está puesta: tapete de salida, letrero, luz de siempre y la fachada que se ve en el Jardín
+  arreglarCasa() {
+    const o = Casa.id === 'original', s = Casas.salida(), P = Casas.P[Casa.id]; this.tapete.position.set(this.X0 + s[0], o ? 0.04 : (P.suelo != null ? P.suelo : -0.2) + 0.04, o ? 4.9 : s[1]); this.rotCasa.forEach(r => { r.visible = o; }); this.luzCasa.intensity = o ? 0.25 : 0; Casas.fachada();
   },
   entrar() {
     const p = G.player; this.vuelta = p.pos.clone();
     if (typeof Sonido !== 'undefined') Sonido.fx('puerta-madera-abre', { vol: 0.6, rate: 1.25 });
-    UI.fade(() => { this.dentro = true; this.talla(false); G.teleport(this.X0, 0.3, 3.2); G.cam.yaw = 0; G.cam.pitch = 0.4; G.cam.dist = 7; UI.hint('Tu casita por dentro 🧸'); this.hud(); });
+    UI.fade(() => { this.dentro = true; this.talla(false); Casas.aparecer(); if (Casa.id === 'original') G.cam.pitch = 0.4; UI.hint(Casa.id === 'original' ? 'Tu casita por dentro 🧸' : Casas.P[Casa.id].i + ' ' + Casas.P[Casa.id].n); this.hud(); });
     Correo.enviar('jardin_casita', 'Se hizo pequeña y entró a la casita del Jardín 🏠', { mensaje: 'Entró al interior de la casita.' }, 60000);
   },
   salirCasa() {
@@ -572,13 +577,18 @@ const Jardin = {
   actions() {
     const I = this.ITEMS[this.sel];
     const mila = (this.cats || []).some(c => c.carga) ? [{ id: 'bajarMila', icon: '🐾', label: 'Bajar a Mila', key: 'KeyG', cls: 'blue', fn: () => this.bajar() }] : [];
-    if (this.dentro) return Lugares.acciones(mila.concat([{ id: "editarCasa", icon: "🛠️", label: "Editar casa", key: "KeyC", cls: "gold", fn: () => UI.fade(() => CasaEditor.entrar()) }]));
+    const hora = { id: 'hora' + Casa.hora, icon: { auto: '🕒', amanecer: '🌅', dia: '☀️', atardecer: '🌇', noche: '🌙' }[Casa.hora], label: 'Hora', key: 'KeyH', cls: 'dark', fn: () => Acc.menuAb ? Acc.cerrarMenu() : Acc.menuHora() };
+    if (this.dentro) {
+      const A = Acc.botones(); if (Acc.op || Acc.menuAb && Acc.menuAb.clic) return A; const quieta = Acc.sentada || Acc.zona, sal = Lugares.acciones([]), v = Casa.visita; if (quieta) return A.concat(hora);
+      if (A.some(b => b.key === 'KeyE') && sal.length > 1) { if (G.near) sal[1].key = 'KeyR'; }
+      return sal.concat(A, mila, v ? v.botones() : [{ id: "editarCasa", icon: "🛠️", label: "Editar casa", key: "KeyC", cls: "gold", fn: () => UI.fade(() => CasaEditor.entrar()) }, { id: 'misCasas', icon: '🏘️', label: 'Mis casas', key: 'KeyV', cls: 'gold', fn: () => MisCasas.abrir() }], hora);
+    }
     return Lugares.acciones(mila.concat([
       { id: 'talla' + this.small, icon: this.small ? '🔼' : '🔽', label: this.small ? 'Tamaño normal' : 'Hacerme pequeña', key: 'KeyR', cls: 'gold', fn: () => this.talla(!this.small) },
       { id: 'plant' + this.sel, icon: I[0], label: 'Plantar', key: 'KeyF', cls: 'green', fn: () => this.plantar() },
       { id: 'sel' + this.sel, icon: '🔁', label: 'Cambiar', key: 'KeyQ', cls: 'dark', fn: () => { this.sel = (this.sel + 1) % this.ITEMS.length; Sfx.click(); UI.toast(this.ITEMS[this.sel].join(' '), 1100); } }
-    ].concat(Nieve.acciones())));
+    ].concat(Nieve.acciones(), hora)));
   },
-  exit() { Casa.desmontar(); Lugares.close(); G.cam.head = 1.5; G.cam.zoom = 1; GuatemalaWorldSync.desmontar(); }
+  exit() { document.body.classList.remove("en-jardin"); Casa.desmontar(); Lugares.close(); G.cam.head = 1.5; G.cam.zoom = 1; GuatemalaWorldSync.desmontar(); }
 };
 G.modes.jardin = Jardin;

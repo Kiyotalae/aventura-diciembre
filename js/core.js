@@ -508,6 +508,7 @@ function animAvatar(g, dt, moving, air, rate) {
       pose.armBz = -0.12; pose.armB2 = a < 0.3 ? 1.2 : 0.2; pose.heady = (pose.heady || 0) - 0.15;
       m.rotation.x = lerp(m.rotation.x, a < 0.3 ? -0.08 : a < 0.6 ? 0.22 : 0.05, k * 1.5);
     }
+    if (U.encima) U.encima(pose, m, dt);                 // p. ej. lo que lleva en las manos (js/casa-acciones.js)
     posar(U, m, pose, air ? (U.py != null && vy > 0 ? 'sube' : 'baja') : moving ? 'anda' : 'quieta', dt);
     return;
   }
@@ -647,7 +648,12 @@ const G = {
   texCache: {}, sparkMats: {}, sparkGeo: null,
 
   init() {
-    this.renderer = new THREE.WebGLRenderer({ canvas: $('#game'), antialias: true, powerPreference: 'high-performance' });
+    // Si el teléfono no deja abrir los gráficos 3D, se prueba con menos calidad y, si tampoco, se explica (el progreso no se toca)
+    const cv = $('#game'); try { this.renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); }
+    catch (e) { try { this.renderer = new THREE.WebGLRenderer({ canvas: cv }); } catch (e2) { this.sinGraficos(); throw e2; } }
+    // Android a veces le quita los gráficos a la página al cambiar de app: se guarda todo y se ofrece volver
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.perdido = true; if (typeof Casa !== 'undefined' && Casa.est) Casa.guardar(); Save.commit(); this._tp = setTimeout(() => this.sinGraficos(), 1500); });
+    cv.addEventListener('webglcontextrestored', () => { this.perdido = false; clearTimeout(this._tp); $('#gl-err').classList.remove('on'); });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 500);
     this.clock = new THREE.Clock();
@@ -657,6 +663,7 @@ const G = {
     addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
     if (window.visualViewport) visualViewport.addEventListener('resize', () => this.resize());
   },
+  sinGraficos() { $('#gl-err').classList.add('on'); },
   resize() {
     const w = innerWidth, h = innerHeight;
     this.renderer.setSize(w, h, false);
@@ -796,7 +803,7 @@ const G = {
     } else this.shadow.visible = false;
   },
   updateCamera(dt) {
-    const c = this.cam, lk = Input.takeLook();
+    const c = this.cam, lk = c.lk = Input.takeLook();
     const p = this.player;
     if (c.override) {
       if (c.fp && p) { c.fp = false; p.group.visible = true; }
@@ -992,7 +999,9 @@ const G = {
 
   frame() {
     requestAnimationFrame(() => this.frame());
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const transcurrido = this.clock.getDelta(), dt = Math.min(transcurrido, 0.05);
+    this.dtAccion = Math.min(.32,transcurrido);
+    if (this.perdido) return;
     if (!this.mode) { this.renderer.render(this.scene, this.camera); return; }
     this.time += dt;
     for (const m of this.movers) {
@@ -1016,6 +1025,8 @@ const G = {
     this.updateCamera(dt);
     if (typeof Sonido !== 'undefined') Sonido.update(dt);
     this.renderer.render(this.scene, this.camera);
+    if (typeof CalidadCasa === 'function') CalidadCasa(this.renderer);
+    if (typeof MedidorCasa === 'function') MedidorCasa(this.renderer);
   }
 };
 

@@ -274,9 +274,11 @@ const Apolo = {
   update(dt) {
     const f = this.f, p = G.player; if (!f || !p || f.scene !== G.scene) return;
     const g = f.g, fw = new V3(Math.sin(p.yaw), 0, Math.cos(p.yaw)), rt = new V3(Math.cos(p.yaw), 0, -Math.sin(p.yaw));
-    const tx = p.pos.x - fw.x * 1.3 - rt.x * 0.95, tz = p.pos.z - fw.z * 1.3 - rt.z * 0.95;
+    // En la casa puede ir a su plato o a su camita (js/casa-usos.js)
+    const pd = this.pedido && typeof Casa !== 'undefined' && Casa.est && Casa.est.items[this.pedido.it]; if (this.pedido && (!pd || !Jardin.dentro)) this.pedido = null;
+    const tx = pd ? pd.p[0] + Jardin.X0 + (this.pedido.modo === 'come' ? 0.45 : 0) : p.pos.x - fw.x * 1.3 - rt.x * 0.95, tz = pd ? pd.p[2] : p.pos.z - fw.z * 1.3 - rt.z * 0.95;
     let dx = tx - g.position.x, dz = tz - g.position.z; const d = Math.hypot(dx, dz);
-    if (d > 28) { g.position.set(tx, p.pos.y, tz); f.y = p.pos.y; G.puff('✨', g.position.clone().add(new V3(0, 0.5, 0)), 4, 0.4); return; }
+    if (d > 28 && !pd) { g.position.set(tx, p.pos.y, tz); f.y = p.pos.y; G.puff('✨', g.position.clone().add(new V3(0, 0.5, 0)), 4, 0.4); return; }
     const vObj = d > 0.35 ? Math.min(9.5, d * 2.6) : 0, k = Math.min(1, dt * 5);
     f.vel.x = lerp(f.vel.x, d > 0.001 ? dx / d * vObj : 0, k); f.vel.z = lerp(f.vel.z, d > 0.001 ? dz / d * vObj : 0, k);
     g.position.x += f.vel.x * dt; g.position.z += f.vel.z * dt;
@@ -287,7 +289,7 @@ const Apolo = {
     if (p.onGround) f.y = lerp(f.y, p.pos.y, Math.min(1, dt * 6));
     let sy = 0; if (f.salto > 0) { f.salto = Math.max(0, f.salto - dt); const a = 1 - f.salto / 0.55; sy = Math.sin(a * Math.PI) * 0.9; }
     g.position.y = f.y + sy;
-    this.animar(g, dt, sp, p.pos, false);
+    this.animar(g, dt, sp, pd ? null : p.pos, !!pd && this.pedido.modo === 'duerme' && this.pedido.en); if (pd && this.pedido.en && this.pedido.modo === 'come') { g.rotation.y = -Math.PI / 2; g.userData.cab.rotation.x = 0.7 + Math.sin(G.time * 9) * 0.12; }
     if (sy > 0.05) { const P = g.userData.patas; P.forEach((q, i) => { q.p.rotation.x = i > 1 ? 0.7 : -0.8; }); }
     this.vestir(g, this.variante(), typeof Nieve !== 'undefined' && Nieve.on);
     // Maúlla de vez en cuando
