@@ -1,0 +1,35 @@
+/* Llegada en el último tren: franjas de cine, textos y botón para saltar. */
+#cine31{position:fixed;inset:0;z-index:20;overflow:hidden;color:#fff;--franja:9vh}
+#cine31::before,#cine31::after{content:"";position:absolute;left:0;right:0;height:var(--franja);background:#000;z-index:2}
+#cine31::before{top:0}#cine31::after{bottom:0}
+#fundido31{position:absolute;inset:0;background:#000;pointer-events:none}
+#texto31{position:absolute;z-index:3;left:50%;bottom:calc(var(--franja) + 2.4vh);transform:translateX(-50%);width:min(720px,88vw);margin:0;max-width:none;
+  text-align:center;font:600 clamp(16px,2.5vmin,24px)/1.35 Arial,sans-serif;color:#fff;text-shadow:0 2px 4px #000,0 0 14px #000}
+#texto31 b{display:block;font:700 clamp(11px,1.6vmin,14px) monospace;letter-spacing:.14em;text-transform:uppercase;margin-bottom:3px}
+#titulo31{position:absolute;z-index:3;left:max(6vw,env(safe-area-inset-left));top:calc(var(--franja) + 5vh);text-shadow:0 3px 14px #000}
+#titulo31 small{display:block;font:700 clamp(11px,1.8vmin,15px) monospace;letter-spacing:.16em;color:#ffc27c}
+#titulo31 strong{display:block;font:normal clamp(34px,8vmin,78px)/1 Impact,'Arial Narrow',sans-serif;letter-spacing:.02em;text-transform:uppercase;margin-top:6px}
+#saltar31{position:absolute;z-index:4;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));background:#0d1016d9;border-color:#ffffff59;color:#fff}
+@media(orientation:portrait){#cine31{--franja:13vh}}
+@media(max-height:480px){#cine31{--franja:7vh}}
+/* Miami: líneas de televisor viejo, orden final y aviso al escapar. */
+#vhs31{position:absolute;inset:0;opacity:0;pointer-events:none;background:repeating-linear-gradient(0deg,#0000 0 2px,#0a001433 2px 4px),radial-gradient(ellipse,#0000 48%,#18002b9c 100%)}
+#orden31{position:absolute;z-index:3;inset:0;display:grid;place-items:center;opacity:0;pointer-events:none;color:#ff1c1c;background:#000;
+  font:normal clamp(62px,21vmin,240px)/1 Impact,'Arial Narrow',sans-serif;letter-spacing:.03em;text-transform:uppercase}
+#escape31{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:6vw;text-align:center;color:#fff;background:#000;animation:escape31 4.2s both}
+#escape31 strong{font:normal clamp(44px,11vmin,110px)/1 Impact,'Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:.02em}
+#escape31 span{font:600 clamp(16px,2.6vmin,24px)/1.4 Arial,sans-serif;color:#ffb9ad;animation:escape31b 4.2s both}
+@keyframes escape31{0%{background:#0000}45%,100%{background:#000}}
+@keyframes escape31b{0%,42%{opacity:0}58%,100%{opacity:1}}
+/* Primera parte: todavía no se puede elegir a Jacket. */
+.fase0 #hunt,.fase0 #side1,.eligiendo31 #kitClose,.eligiendo31 #gearTabs{display:none}
+/* Base de puntos en el menú. */
+#base31{margin:12px 0 0;padding:10px 14px;background:#0d0a12c4;border-left:3px solid #ffb04e;color:#f6e6e1;max-width:640px}
+#base31 strong{font:normal 27px/1.1 Impact,'Arial Narrow',sans-serif;color:#ffcf8a;letter-spacing:.02em}
+#base31 small{font:700 13px Arial,sans-serif;color:#f6e6e1}
+#base31 span{display:block;font:13px/1.45 Arial,sans-serif;margin-top:2px}
+#base31 ul{display:flex;flex-wrap:wrap;gap:3px 14px;list-style:none;margin:7px 0 0;padding:7px 0 0;border-top:1px solid #ffffff24;font:12px/1.4 Arial,sans-serif}
+#base31 b{color:#8df0dc}
+#base31[hidden]{display:none}
+@media(max-height:550px) and (orientation:landscape){#base31{margin-top:7px;padding:6px 10px}#base31 strong{font-size:20px}#base31 span{font-size:11px}#base31 ul{display:none}}
+#escape31 b{font:700 clamp(18px,3vmin,28px) Arial,sans-serif;color:#8df0dc}

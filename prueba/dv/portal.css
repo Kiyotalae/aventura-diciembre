@@ -1,0 +1,72 @@
+/* Solo la edición del portal comparte la meta del episodio. */
+.portal31 #menu,.portal31 #menu *{touch-action:pan-y}
+.portal31 #menu input{touch-action:pan-x}
+.portal31 #menu main{margin-block:auto;padding-block:7px}
+.portal31 #menu main>small{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px}
+#linea31{padding:5px 8px;background:#ff895e;color:#130b0c;border-radius:2px}
+#objetivo31{color:#fff0db;padding-left:10px;border-left:1px solid #ffdfb780}
+#ruta31{display:flex;gap:8px;align-items:center;margin:0 0 12px}
+#ruta31 #salir31{background:#15101ad9;border-color:#b290946b;font-size:12px}
+#ruta31 #fin31{background:#ffce83;color:#28111a;border:1px solid #ffedc6;order:-1}
+.portal31 #menu #roles #surv{background:linear-gradient(120deg,#103a3bda,#0a171cdf);border-top-color:#81eade}
+.portal31 #menu #roles span{display:block;letter-spacing:.13em;font:700 11px/1.5 monospace;text-transform:uppercase;color:#ff9e84}
+.portal31 #menu #surv span{color:#81eade}
+.portal31 #menu #tips{max-width:100%;line-height:1.35}
+#marcas31{position:absolute;bottom:0;left:53px;white-space:nowrap;line-height:1;padding:5px 8px;color:#ffdaa1;font:700 11px monospace;background:#120c11ad;border-left:2px solid #ff875d}
+#team.marca0 .f0:after,#team.marca1 .f1:after,#team.marca2 .f2:after,#team.marca3 .f3:after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;background:#3511058c;color:#ffdd98;font:bold 19px Arial}
+@media(max-height:550px) and (orientation:landscape){
+  .portal31 #menu{padding-block:max(9px,env(safe-area-inset-top)) max(9px,env(safe-area-inset-bottom))}
+  .portal31 #menu main{max-width:min(62vw,660px);padding:0}
+  .portal31 #menu main>small{gap:8px;font-size:10px}
+  .portal31 #menu #title{font-size:clamp(23px,8.4vh,42px);margin:8px 0 4px}
+  .portal31 #menu #intro{margin:3px 0 8px;font-size:12px;line-height:1.25}
+  .portal31 #menu #roles button{font-size:14px;padding:8px 10px}
+  .portal31 #menu #roles em{font-size:11px;line-height:1.18;margin-top:4px}
+  .portal31 #menu #options{margin-top:7px;gap:5px}
+  .portal31 #menu #options button,.portal31 #menu #ruta31 button{padding:5px 9px;font-size:11px;min-height:36px}
+  #ruta31{margin-bottom:7px}
+  .portal31 #menu label{margin-top:5px!important}
+  .portal31 #menu #tips{font-size:10px;margin:4px 0}
+}
+@media(max-width:560px){
+  .portal31 #menu main{margin-bottom:0}
+  .portal31 #menu main>small{font-size:10px;letter-spacing:.6px;gap:7px}
+  .portal31 #menu #options button,.portal31 #menu #ruta31 button{padding:6px 9px;font-size:11px;min-height:38px}
+  .portal31 #menu #roles button{font-size:14px}
+}
+
+#guia31{width:min(500px,92vw);max-height:88dvh;overflow:auto;color:#ffeeda;background:#150e18;border:1px solid #946657;padding:20px;overscroll-behavior:contain}
+#guia31,#guia31 *{touch-action:pan-y}
+#guia31::backdrop{background:#05040bcc}
+#guia31 h2{margin:9px 0 22px;font-size:22px}
+#guia31 h3{font:700 12px monospace;letter-spacing:.1em;text-transform:uppercase;color:#ffae85}
+#guia31 p{color:#ece4dd;font-size:14px;line-height:1.45;margin:6px 0 16px}
+#cerrar31{float:right}
+#ruta31{flex-wrap:wrap}
+#ruta31 #resume{background:#ff9b72;color:#190a13;border-color:#ffb691}
+.portal31 #menu main{width:min(54vw,640px);margin-inline:0}
+.portal31 #menu #roles button{border-radius:5px}
+.portal31 #menu #options button,.portal31 #menu #ruta31 button{border-radius:4px}
+.portal31 #menu #options button{font-size:12px;padding:7px 10px}
+.portal31 #menu #options{gap:6px}
+.portal31 #menu #title{letter-spacing:.04em}
+.portal31 #menu main>small{letter-spacing:.1em}
+.portal31 #menu #options #kitOpen{background:#21121b;color:#ffcaaf;border-color:#d28f7975}
+.portal31 #menu #roles em{color:#f6e6e1}
+.portal31 #menu #roles span{margin-top:4px}
+.portal31 #menu #intro{color:#ece4dd}
+@media(max-width:560px){
+  .portal31 #menu main{width:100%}
+  .portal31 #menu #options button,.portal31 #menu #ruta31 button{padding:6px 8px;font-size:11px}
+  .portal31 #menu #roles button{padding:8px;overflow-wrap:anywhere}
+}
+@media(orientation:landscape) and (max-height:550px){
+  .portal31 #menu main{width:55.5vw}
+  .portal31 #menu #options button{font-size:11px;padding:5px 7px}
+  .portal31 #menu #roles button{padding:9px 11px}
+}
+@media(orientation:landscape) and (max-height:350px){
+  .portal31 #menu main{width:62vw}
+  .portal31 #menu #roles em{display:none}
+  .portal31 #menu #roles span{margin:0}
+}

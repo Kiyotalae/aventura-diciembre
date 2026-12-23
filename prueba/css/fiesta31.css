@@ -1,0 +1,38 @@
+/* Fiesta del 31 */
+.fiesta-medidor{display:inline-flex;align-items:center;gap:9px;white-space:nowrap}
+.fiesta-medidor i{display:inline-block;width:min(150px,24vw);height:9px;border-radius:9px;background:#ffffff2e;overflow:hidden}
+.fiesta-medidor b{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#ff6fbf,#c08cff);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.fiesta-dato{position:fixed;z-index:30;left:50%;top:max(84px,calc(env(safe-area-inset-top) + 74px));transform:translateX(-50%);width:max-content;max-width:min(520px,90vw);display:flex;align-items:center;gap:14px;padding:12px 18px;border-radius:16px;background:#fff;color:#4b1f63;font:700 16px/1.35 system-ui,sans-serif;box-shadow:0 10px 34px #1b063a80;pointer-events:none;animation:fdato 5.2s both}
+.fiesta-dato b{flex:none;font-size:22px;color:#e23a93;white-space:nowrap}
+@keyframes fdato{0%{opacity:0;transform:translate(-50%,-14px)}7%,88%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-8px)}}
+#fiesta-doce{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding:20px 20px max(26px,env(safe-area-inset-bottom));pointer-events:none;color:#fff;text-align:center}
+#fiesta-doce button{pointer-events:auto;touch-action:manipulation}
+#fd-n{position:absolute;inset:0 0 18%;display:grid;place-items:center;font:900 min(46vmin,340px)/1 "Trebuchet MS",system-ui,sans-serif;text-shadow:0 0 .12em #ff3fa0,0 .02em .05em #2a0845}
+#fd-n.pum{animation:fpum 1s both}
+@keyframes fpum{0%{transform:scale(1.5);opacity:0}14%{transform:scale(1);opacity:1}70%{opacity:1}100%{transform:scale(.88);opacity:0}}
+#fd-t{margin:0;font:800 clamp(19px,3.6vmin,34px)/1.25 system-ui,sans-serif;text-shadow:0 2px 12px #1b063a,0 0 3px #1b063a}
+#fd-uva{width:auto;min-width:250px;font-size:20px}#fd-uva b{margin-left:8px}
+#fd-uva[hidden]{display:none}
+#fd-salta{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));min-height:44px;padding:0 18px;border:1px solid #ffffff80;border-radius:12px;background:#1b063ab8;color:#fff;font:700 15px system-ui,sans-serif;cursor:pointer}
+#fd-luz{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#fiesta-doce.ya #fd-luz{animation:fluz 1.2s}
+@keyframes fluz{0%{opacity:.95}100%{opacity:0}}
+.fiesta-datos{list-style:none;margin:8px 0;padding:0;text-align:left}
+.fiesta-datos li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #a05a0030;font-size:14.5px;line-height:1.4}
+.fiesta-datos b{font-size:20px;font-weight:400;line-height:1.1}
+.fiesta-menu{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:8px;margin:12px 0}
+.fiesta-menu button{min-height:76px;border:2px solid #e9c4ee;border-radius:14px;background:#fff;color:#4b1f63;font:700 14px/1.25 system-ui,sans-serif;cursor:pointer;padding:8px}
+.fiesta-menu button b{display:block;font-size:28px;font-weight:400;line-height:1.2}
+.fiesta-menu button:hover,.fiesta-menu button.on{border-color:#e23a93;background:#ffeef8}
+.fiesta-card input,.fiesta-card textarea{display:block;width:100%;box-sizing:border-box;margin:10px 0;padding:13px 14px;border:2px solid #d9aee4;border-radius:14px;background:#fff;color:#3a1d5c;font:600 17px/1.35 system-ui,sans-serif;resize:none}
+.fiesta-card dl{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:14px 0}
+.fiesta-card dl div{background:#fff;border-radius:14px;padding:10px}
+.fiesta-card dt{font-size:13px;color:#7a5290}.fiesta-card dd{margin:0;font-size:24px;font-weight:900;color:#c42a7c}
+.fiesta-card img{display:block;width:min(100%,400px);max-height:52vh;object-fit:contain;margin:8px auto;border-radius:6px;box-shadow:0 8px 24px #1b063a59}
+#fiesta-canta{position:fixed;z-index:40;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(440px,92vw);box-sizing:border-box;padding:16px;border-radius:22px;background:#2a0f45f0;color:#fff;text-align:center;font:700 16px system-ui,sans-serif}
+#fiesta-canta .btn{touch-action:manipulation}
+#fiesta-canta i{display:block;height:14px;border-radius:14px;background:#ffffff26;overflow:hidden;margin:10px 0}
+#fiesta-canta i b{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff6fbf,#ffd54a);transition:width .12s}
+.fiesta-flash{position:fixed;inset:0;z-index:50;background:#fff;pointer-events:none;animation:fluz .9s both}
+@media(max-height:480px){.fiesta-dato{top:58px;padding:8px 14px;font-size:14px}#fd-uva{padding:10px 18px;font-size:17px}#fiesta-doce{gap:8px;padding-bottom:12px}}
+@media(prefers-reduced-motion:reduce){#fd-n.pum{animation-duration:1s}#fiesta-doce.ya #fd-luz,.fiesta-flash{animation:none;opacity:0}}
