@@ -125,9 +125,11 @@ const Comida = {
   lugar(e, d) {
     d = d || e.d; if (d.k === 'piso') return { p: new V3(...d.p), g: 0 }; if (d.k === 'mano') return Acc.lugarMano(e);
     const it = Casa.est.items[d.o], g = it && Casa.objs.get(d.o); if (!g) return null; const T = CasaCat.T[it.t], s = Acc.mesaDe(it); let v, y = Acc.giroDe(it);
-    if (d.k === 'en') { const r = T.ranuras && T.ranuras[d.r] || (() => { const b = T._bb, n = d.r % 6; return [lerp(b.min.x, b.max.x, 0.3 + (n % 2) * 0.4), b.min.y + (b.max.y - b.min.y) * (0.12 + Math.floor(n / 2) * 0.3), (b.min.z + b.max.z) / 2]; })(); v = new V3(...r); const k = g.userData.hojas && g.userData.hojas[1]; if (it.t === 'microondas' && k) y += k.rotation.y; }
+    if (d.k === 'en') { const r = T.ranuras && T.ranuras[d.r] || (() => { const b = T._bb, n = d.r % 6; return [lerp(b.min.x, b.max.x, 0.3 + (n % 2) * 0.4), b.min.y + (b.max.y - b.min.y) * (0.12 + Math.floor(n / 2) * 0.3), (b.min.z + b.max.z) / 2]; })(); v = new V3(...r);
+      if (T.acc === 'cajones') v.add(g.userData.hojas[0].position);
+      const k = g.userData.hojas && g.userData.hojas[1]; if (it.t === 'microondas' && k) y += k.rotation.y; }
     else { if (!s) return null; v = new V3(d.p[0], s.y, d.p[1]); y += d.g || 0; }
-    return { p: v.applyMatrix4(g.matrix), g: y, n: g.userData.nivel, chico: d.k === 'en' ? Math.min(1, Math.min(Math.abs(it.s[0]), Math.abs(it.s[2]))) : 1 };
+    return { p: v.applyMatrix4(g.matrix), g: y, n: g.userData.nivel, chico: d.k === 'en' ? (T.acc === 'cajones' ? Math.min(.62, .064 / Acc.radioDe(e)) : 1) * Math.min(1, Math.min(Math.abs(it.s[0]), Math.abs(it.s[2]))) : 1 };
   },
   // (al recargar, primero llega la casa y luego ella)
   pintar(e) {
@@ -142,11 +144,19 @@ const Comida = {
   update(dt) {
     if (!Casa.listo || !Casa.raiz || typeof Acc === 'undefined') return; const F = this.f, vivo = Jardin.dentro && !Casa.editando;
     this.M.forEach((m, id) => { if (!F[id]) this.soltarMalla(id); }); if (!Jardin.dentro) return;
-    if (vivo) Object.keys(this.ap).forEach(k => { const it = Casa.est.items[k]; if (it) ['micro', 'horno', 'horn'].forEach(q => { const a = this.ap[k][q]; if (a) this.cocer(it, q, a, dt); }); });
+    // La física limita sus pasos a 50 ms. El reloj de cocina conserva el tiempo de los cuadros lentos.
+    const paso = dt === .05 ? Math.max(dt, G.dtAccion || 0) : dt;
+    if (vivo && !document.hidden) Object.keys(this.ap).forEach(k => {
+      const it = Casa.est.items[k];
+      if (it) for (const q of ['micro', 'horno', 'horn']) {
+        const a = this.ap[k][q];
+        if (a) this.cocer(it, q, a, paso);
+      }
+    });
     Object.values(F).forEach(e => {
       if (vivo && e.t !== 'cosa') { const en = e.d.k === 'en' && Casa.est.items[e.d.o], frio = en && en.t === 'refri', a = en && this.ap[e.d.o], fuego = a && (e.d.r === 0 && a.horn && a.horn.on || e.d.r === 1 && a.horno && a.horno.on || a.micro && a.micro.on); if (!fuego && e.temp > 0) { const m = frio ? 0 : 0.3; if (e.temp !== m) e.temp = e.temp > m ? Math.max(m, e.temp - dt / (frio ? 12 : 130)) : Math.min(m, e.temp + dt / 200); } else if (!fuego && !frio && e.temp < 0.3) e.temp = Math.min(0.3, e.temp + dt / 200); }
       const m = this.pintar(e); if (!m || !m.visible) return;
-      if(e.d.k==='en' && !Acc.vuelo){const it=Casa.est.items[e.d.o]; if(it && !it.ab && ['refri','trastes','cajones'].includes(Acc.T(it).acc)){m.visible=false;return;}} const B = m.userData.bur; if (B) { const h = e.d.k === 'en' && this.ap[e.d.o] && this.ap[e.d.o].horn, on = h && h.on && e.temp > 0.5; B.forEach((b, i) => { b.visible = !!on; const k = (G.time * 1.6 + i * 0.37) % 1; b.scale.setScalar(Math.sin(k * Math.PI) + 0.05); }); }
+      if(e.d.k==='en' && !Acc.vuelo){const it=Casa.est.items[e.d.o]; if(it && !it.ab && !(Acc.T(it).acc==='cajones' && Casa.objs.get(it.id)?.userData.gira) && ['refri','trastes','cajones'].includes(Acc.T(it).acc)){m.visible=false;return;}} const B = m.userData.bur; if (B) { const h = e.d.k === 'en' && this.ap[e.d.o] && this.ap[e.d.o].horn, on = h && h.on && e.temp > 0.5; B.forEach((b, i) => { b.visible = !!on; const k = (G.time * 1.6 + i * 0.37) % 1; b.scale.setScalar(Math.sin(k * Math.PI) + 0.05); }); }
       if(e.t==='pizza'||e.t==='banana'||e.t==='paleta')Recetas.tick(e,m,dt);
       // Vapor de lo que está caliente
       if(this.caliente(e)&&e.q>0&&m.position.distanceToSquared(Acc.yo())<16&&!(e.d.k==='en'&&!Casa.est.items[e.d.o]?.ab&&e.t!=='olla'))this.vapor(m,e);
@@ -171,6 +181,11 @@ const Comida = {
     Acc.contador(it, q, a.r); if (a.r > 0) return;
     a.on = 0; if (q === 'horno') { if (e.t === 'pizza') e.prep = 'horneada'; if (e.t === 'galletas') e.prep = 'horneada'; } else if (q === 'horn') { if (e.t === 'olla' && e.prep === 'cruda') e.prep = 'lista'; } if (e.t === 'taza' && e.prep === 'cacao') e.prep = 'chocolate'; e.temp = 1;
     if (q !== 'micro') { const b = q === 'horno' ? 2 : 1; Casa.activar(it, (it.on || 0) & ~b); } else { g.userData.andando = 0; Casa.vestir(g, it); } delete this.ap[it.id][q]; Acc.contador(it, q, null); Acc.pitido(it); Casa.guardar();
+    // Si estaba viendo la olla al sonar, el menú pasa de Revolver a Servir.
+    if (Acc.menuAb?.q?.it === it && !Acc.menuAb.clic && !Acc.op) {
+      const foco = { it };
+      Acc.menu(Acc.nom(it),Acc.opciones(foco),foco);
+    }
     UI.toast({ micro: '🔔 ¡Listo! Abre el microondas y retíralo', horno: '🔔 ¡Listo! Ya puedes abrir el horno', horn: '🔔 La sopa está lista. Ya puedes servirla' }[q], 2600);
   },
   encender(it, q) { const A = this.ap[it.id] || (this.ap[it.id] = {}), T = this.SEG[q]; if (!A[q]) A[q] = { r: T, T, on: 1 }; else { A[q].on = 1; if (A[q].r <= 0) A[q].r = T; } if (q === 'micro') { const g = Casa.objs.get(it.id); g.userData.andando = 1; Casa.vestir(g, it); } else Casa.activar(it, (it.on || 0) | (q === 'horno' ? 2 : 1)); Casa.pronto(); },

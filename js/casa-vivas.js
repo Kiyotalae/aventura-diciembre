@@ -50,13 +50,51 @@
 
   /* ================= muebles con lugar para sentarse, acostarse o apoyar ================= */
   const asi = (t, L) => re(t, null, null, { asientos: L, acc: 'asiento' }), sup = (t, y, x, z, o) => re(t, null, null, Object.assign({ mesa: { y, x0: -x, z0: -z, x1: x, z1: z } }, C.T[t].acc ? {} : { acc: 'mesa' }, o || {}));
-  asi('silla', [[0, 0.52, 0.02, 0]]); asi('banco', [[0, 0.53, 0, 0]]); asi('banco-alto', [[0, 0.83, 0, 0]]); asi('puf', [[0, 0.4, 0, 0]]); asi('sillon', [[0, 0.64, 0.12, 0]]); asi('sofa2', [[-0.32, 0.64, 0.12, 0], [0.32, 0.64, 0.12, 0]]); asi('sofa', [[-0.64, 0.64, 0.12, 0], [0, 0.64, 0.12, 0], [0.64, 0.64, 0.12, 0]]); asi('banca', [[-0.32, 0.46, 0, 0], [0.32, 0.46, 0, 0]]); re('columpio', null, null, { asientos: [[0, 0.47, 0, 0]], acc: 'columpio' }); re('excusado', null, null, { asientos: [[0, 0.43, 0.08, 0]], acc: 'excusado' });
+  asi('silla', [[0, 0.52, 0.02, 0]]); asi('banco', [[0, 0.53, 0, 0]]); asi('banco-alto', [[0, 0.83, 0, 0]]); asi('puf', [[0, 0.4, 0, 0]]); asi('sillon', [[0, 0.64, 0.12, 0]]); asi('sofa2', [[-0.32, 0.64, 0.12, 0], [0.32, 0.64, 0.12, 0]]); asi('sofa', [[-0.64, 0.64, 0.12, 0], [0, 0.64, 0.12, 0], [0.64, 0.64, 0.12, 0]]); asi('banca', [[-0.32, 0.46, 0, 0], [0.32, 0.46, 0, 0]]);
+  // Las cuerdas y el asiento comparten el mismo eje debajo del travesaño.
+  re('columpio', P => P.map(([f,sl,...rest]) =>
+    [f, sl === 'madera' ? sl : sl + '@0', ...rest]), null, {
+    asientos: [[0, .465, 0, 0]], acc: 'columpio', hojas: [{ eje: [0, 1.95, 0] }],
+    anima(g, t, it, dt) {
+      const eje = g.userData.hojas[0];
+      if (!eje.rotation.x || Acc.sentada?.it === it.id) return;
+      eje.rotation.x *= Math.exp(-dt * 6);
+      if (Math.abs(eje.rotation.x) < .001) eje.rotation.x = 0;
+    }
+  });
+  re('excusado', null, null, { asientos: [[0, 0.43, 0.08, 0]], acc: 'excusado' });
   re('cama', null, null, { camas: [[0, 0.52, 0, 0]], acc: 'cama' }); re('cama2', null, null, { camas: [[-0.38, 0.52, 0, 0], [0.38, 0.52, 0, 0]], acc: 'cama' }); re('o-cama', null, null, { camas: [[-0.7, 1.17, 0.1, 0], [0.7, 1.17, 0.1, 0]], acc: 'cama' });
   sup('mesa', 0.77, 0.74, 0.4); sup('mesa-redonda', 0.77, 0.5, 0.5, { mesaR: 0.56 }); sup('mesa-centro', 0.455, 0.54, 0.28); sup('mesa-lado', 0.58, 0.2, 0.2); sup('escritorio', 0.765, 0.6, 0.26); sup('tocador', 0.745, 0.46, 0.1); sup('comoda', 0.94, 0.5, 0.2, { acc: 'cajones' }); sup('buro', 0.54, 0.2, 0.17, { acc: 'cajones' }); sup('mueble-tv', 0.52, 0.8, 0.18); sup('repisa', 0.2, 0.46, 0.1); re('repisa', null, null, { mesa: { y: 0.2, x0: -0.46, z0: 0.02, x1: 0.46, z1: 0.22 } });
   re('o-mesita', null, null, { mesa: { y: 0.8, x0: -0.72, z0: -0.72, x1: 0.72, z1: 0.72 }, acc: 'mesa' }); re('medio-muro', null, null, { mesa: { y: 1.045, x0: -1, z0: -0.1, x1: 1, z1: 0.1 }, acc: 'mesa' });
   // Cajones que se deslizan
-  const caj = (t, n) => re(t, P => P.map((q, i) => /^cajones$|^jaladeras$/.test(q[1]) && (n == null || q[3][1] > n) ? [q[0], q[1] + '@0'].concat(q.slice(2)) : q), null, { hojas: [{ eje: [0, 0, 0], d: [0, 0, 0.24] }] });
-  caj('buro', 0.35); caj('comoda', 0.6); re('ropero', P => [['caja', 'madera', [1.2, 2, 0.03], [0, 1.05, -0.27]], ['caja', 'madera', [0.03, 2, 0.56], [-0.585, 1.05, 0]], ['caja', 'madera', [0.03, 2, 0.56], [0.585, 1.05, 0]], ['caja', 'madera', [1.2, 0.05, 0.56], [0, 0.1, 0]], ['palo', 'jaladeras', [0.03, 1.14, 0.03], [0, 1.85, 0], [0, 0, 90]]].concat(rep(7, i => ['suave', 'ropa' + (i % 3 + 1), [0.06, 0.8, 0.36], [-0.45 + i * 0.13, 1.4, 0], null, 0.02]), P.filter(q => q[1] === 'puertas' || q[1] === 'jaladeras').map((q, i) => [q[0], q[1] + '@' + (q[3][0] < 0 ? 0 : 1)].concat(q.slice(2))), P.slice(5)), { ropa1: ['#ff8fc8', 'tela'], ropa2: ['#8fb8ff', 'tela'], ropa3: ['#ffe08a', 'tela'] }, { hojas: [{ eje: [-0.57, 0, 0.28], r: [0, -1.7, 0] }, { eje: [0.57, 0, 0.28], r: [0, 1.7, 0] }], acc: 'ropero' });
+  // El cajón superior viaja sobre guías dentro de una carcasa hueca.
+  function caj(t, doble) {
+    const salida = doble ? .245 : .205, ranuras = [];
+    re(t, P => {
+      const [cuerpo,...piezas] = P, [an,al,prof] = cuerpo[2];
+      const y = doble ? .78 : .42, alto = doble ? .24 : .17;
+      const z = prof/2, borde = y - alto/2, fondo = cuerpo[3][1] - al/2;
+      const L = piezas.map(([f,sl,d,p,...rest]) =>
+        [f, sl !== 'madera' && p[1] > borde ? sl + '@0' : sl, d, p, ...rest]);
+      const tabla = (sl,w,h,d,x,y,z) => L.push(['caja',sl,[w,h,d],[x,y,z]]);
+      tabla('madera',an,borde-fondo,prof,0,(fondo+borde)/2,0);
+      tabla('madera',an,.034,prof,0,fondo+al-.017,0);
+      tabla('madera',an,alto,.02,0,y,.01-z);
+      for(const lado of [-1,1]) tabla('madera',.03,alto,prof,lado*(an-.03)/2,y,0);
+      if(doble) tabla('madera',.026,alto,prof,0,y,0);
+      for(const x of doble ? [-.26,.26] : [0]) {
+        const w = doble ? .465 : .36, h = alto*.74, base = borde+.018;
+        tabla('interior@0',w,.016,prof-.06,x,base,0);
+        tabla('interior@0',w,h,.016,x,base+h/2,.038-z);
+        for(const lado of [-1,1]) tabla('interior@0',.016,h,prof-.044,x+lado*(w-.016)/2,base+h/2,.011);
+        for(const lado of [-1,1]) ranuras.push([x+lado*w*.222,base+.009,z-.115]);
+        if(!doble) for(const lado of [-1,1]) ranuras.push([lado*w*.222,base+.009,z-.26]);
+      }
+      return L;
+    }, { interior:['#cc9c78','madera'] }, { ranuras, hojas:[{eje:[0,0,0], d:[0,0,salida]}] });
+  }
+  caj('buro', false); caj('comoda', true);
+  re('ropero', P => [['caja', 'madera', [1.2, 2, 0.03], [0, 1.05, -0.27]], ['caja', 'madera', [0.03, 2, 0.56], [-0.585, 1.05, 0]], ['caja', 'madera', [0.03, 2, 0.56], [0.585, 1.05, 0]], ['caja', 'madera', [1.2, 0.05, 0.56], [0, 0.1, 0]], ['palo', 'jaladeras', [0.03, 1.14, 0.03], [0, 1.85, 0], [0, 0, 90]]].concat(rep(7, i => ['suave', 'ropa' + (i % 3 + 1), [0.06, 0.8, 0.36], [-0.45 + i * 0.13, 1.4, 0], null, 0.02]), P.filter(q => q[1] === 'puertas' || q[1] === 'jaladeras').map((q, i) => [q[0], q[1] + '@' + (q[3][0] < 0 ? 0 : 1)].concat(q.slice(2))), P.slice(5)), { ropa1: ['#ff8fc8', 'tela'], ropa2: ['#8fb8ff', 'tela'], ropa3: ['#ffe08a', 'tela'] }, { hojas: [{ eje: [-0.57, 0, 0.28], r: [0, -1.7, 0] }, { eje: [0.57, 0, 0.28], r: [0, 1.7, 0] }], acc: 'ropero' });
   re('estante', null, null, { acc: 'libro' }); ['libros', 'libros-fila'].forEach(t => re(t, null, null, { acc: 'libro' }));
   pon('banca-comedor', 'Banca acojinada', 'comedor', { madera: [MAD, 'madera'], tela: ['#e0544a', 'tela'] }, [['caja', 'madera', [1.7, 0.42, 0.44], [0, 0.21, 0]], ['cojin', 'tela', [1.68, 0.1, 0.46], [0, 0.47, 0.01], null, 0.04], ['suave', 'tela', [1.7, 0.6, 0.1], [0, 0.82, -0.2], null, 0.04]], { asientos: [[-0.55, 0.52, 0.05, 0], [0, 0.52, 0.05, 0], [0.55, 0.52, 0.05, 0]], acc: 'asiento' });
   pon('butaca', 'Butaca de cine', 'sala electro', { tela: ['#c22f4a', 'peluche'], base: ['#3a2f3c', 'plastico'], porta: ORO }, [['suave', 'tela', [0.56, 0.18, 0.56], [0, 0.42, 0.04], null, 0.06], ['suave', 'tela', [0.56, 0.78, 0.16], [0, 0.82, -0.24], [-6, 0, 0], 0.06], ['suave', 'base', [0.1, 0.62, 0.6], [-0.33, 0.31, 0]], ['suave', 'base', [0.1, 0.62, 0.6], [0.33, 0.31, 0]], ['cil', 'porta', [0.09, 0.02, 0.09], [0.33, 0.63, 0.18]]], { asientos: [[0, 0.52, 0.06, 0]], acc: 'asiento' });
@@ -73,7 +111,10 @@
   pon('lampara-plafon', 'Plafón de techo', 'luz', { aro: [BL, 'plastico'], luz: ['#fff6d8', 'neon'] }, [['cil', 'aro', [0.5, 0.05, 0.5], [0, 0.075, 0]], ['cil', 'luz', [0.42, 0.06, 0.42], [0, 0.035, 0]]], { donde: 'techo', col: 0, luz: { p: [0, -0.3, 0], c: '#ffeccb', i: 0.75, d: 10 }, acc: 'luz' });
   re('regadera', P => P.concat([['cil', 'agua', [0.16, 1.7, 0.16], [-0.2, 0.98, -0.2]], ['cil', 'charco', [0.8, 0.01, 0.8], [0, 0.095, 0]]]), { agua: ['#bfeaff', 'transparente', 0.35], charco: ['#a8e0ff', 'transparente', 0.5] }, { acc: 'regadera', pinta: (g, it) => ver(g, (m, p) => { if (p === 'agua' || p === 'charco') m.visible = !!it.on; }) });
   re('lavabo', P => P.concat([['palo', 'agua', [0.02, 0.16, 0.02], [0, 0.91, -0.09]]]), { agua: ['#bfeaff', 'transparente', 0.75] }, { acc: 'lavabo', pinta: (g, it) => ver(g, (m, p) => { if (p === 'agua') m.visible = !!it.on; }) });
-  re('tina', null, null, { acc: 'tina', camas: [[0.1, 0.3, 0, PI / 2]] }); re('toallero', null, null, { acc: 'toalla' }); re('espejo', null, null, { acc: 'espejo' });
+  re('tina', P => P.concat(rep(22, j => {
+    const lado = j % 2 ? 1 : -1, r = .041 + .026 * Math.cos(j * 4);
+    return ['bola','espuma',[2*r,1.4*r,2*r],[-.61 + .12 * Math.floor(j/2),.448 + .015*Math.sin(j),lado*(.22+.022*Math.sin(4*j))]];
+  })), { espuma:['#eefbff','ceramica'] }, { acc: 'tina', asientos: [[-.285, .224, 0, PI/2]] }); re('toallero', null, null, { acc: 'toalla' }); re('espejo', null, null, { acc: 'espejo' });
   // Cortinas: la tela se corre desde cada orilla
   re('cortinas', P => P.map(q => q[1] === 'tela' ? [q[0], 'tela@' + (q[3][0] < 0 ? 0 : 1)].concat(q.slice(2)) : q), null, { hojas: [{ eje: [-1.18, 0, 0.1], s: [3.3, 1, 1] }, { eje: [1.18, 0, 0.1], s: [3.3, 1, 1] }], acc: 'cortina', suena: 'papel' });
   // Ventanas de adorno: su vidrio enseña el cielo de la hora activa y sus hojas se abren

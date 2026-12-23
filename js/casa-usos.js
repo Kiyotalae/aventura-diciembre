@@ -32,12 +32,45 @@ Object.assign(Acc, (() => {
     if (e && it.ab && !m) L.push({ i: '🤲', t: 'Sacar ' + min(C.nombre(e)), f: H('Sacar', async () => { await Acc.tomar(e); if (C.ap[it.id]) delete C.ap[it.id].micro; Casa.guardar(); }) });
     if (it.ab) L.push(ab); L.push({ i: '🔥', t: falta ? 'Seguir calentando' : 'Calentar', no: !e ? 'Está vacío. Primero mete algo.' : it.ab ? 'Cierra la puerta primero.' : e.temp > 0.9 ? 'Ya está bien caliente.' : '', f: H('Calentar', async () => { await Acc.ir(it, { frente: 1 }); const c = Acc.punto(it, [0.185, 0.12, 0.17]); await Acc.alcanza(() => c, 0.25, async () => { tono(1300, 0.07, 0.1); C.encender(it, 'micro'); }); }) }); if (!it.ab) L.push(ab); return L;
   };
+  // Desde la mesa o con las verduras en la mano se llega al mismo paso.
+  const ollaDe = it => C.en(it.id, 0)[0];
+  const disponible = o => !o || (o.t === 'olla' && !o.sucio && (!o.prep || o.prep === 'agua'));
+  const estufaSopa = () => Acc.todos().filter(it => Acc.T(it).acc === 'estufa' && disponible(ollaDe(it)))
+    .sort((a,b) => Acc.lejos(a, Acc.yo()) - Acc.lejos(b, Acc.yo()))[0];
+  const cocinarSopa = (m, it) => ({
+    i: '🍲', t: 'Cocinar sopa', d: 'Llevar las verduras a la estufa y encender la hornilla',
+    no: m.prep !== 'picada' ? 'Pon las verduras en una mesa y pícalas primero.'
+      : it && !disponible(ollaDe(it)) ? 'Sirve la sopa anterior o retira la olla primero.' : '',
+    f: H('Cocinar sopa', async () => {
+      const st = it || estufaSopa();
+      if (!st) throw Acc.no(Acc.todos().some(q => Acc.T(q).acc === 'estufa')
+        ? 'Todas las hornillas están ocupadas. Retira la olla anterior.' : 'Agrega una estufa en Editar casa → Cocina.');
+      if (m.d.k !== 'mano') await Acc.tomar(m);
+      await Acc.ir(st, { frente: 1 });
+      let olla = ollaDe(st);
+      if (C.mano() !== m || !disponible(olla)) throw Acc.no('Revisa la olla y las verduras.');
+      const p = Acc.punto(st, Acc.T(st).ranuras[0]);
+      if (!olla) olla = C.nuevo('olla', { q: 4, prep: 'agua', temp: 0.3 }, { k: 'en', o: st.id, r: 0 });
+      if (!olla.prep) Object.assign(olla, { q: 4, prep: 'agua', temp: 0.3 });
+      // Hasta terminar de verter se conservan las verduras si se cancela.
+      if (!m.ing?.length) m.ing = ['zanahoria','papa','elote'];
+      await Preparar.echar(m, p);
+      Object.assign(olla, { prep: 'cruda', ing: m.ing, q: 4, temp: 0.3 });
+      C.quitar(m);
+      if (C.ap[st.id]) delete C.ap[st.id].horn;
+      C.encender(st, 'horn');
+      son('ui-clic', st);
+      Casa.guardar();
+      UI.toast('🍲 Sopa al fuego. Sirve cuando suene.', 3300);
+    })
+  });
   U.estufa = (it, T, m) => {
     const o = C.en(it.id, 0)[0], h = C.en(it.id, 1)[0], L = [], on = C.andando(it, 'horn'), hor = C.andando(it, 'horno'), p0 = Acc.punto(it, T.ranuras[0]), per = Acc.punto(it, [-0.21, 0.75, 0.33]);
     const horno = (t, f) => H(t, async () => { await Acc.abrir(it, true); await Acc.ir(it, { frente: 1 }); await f(); Casa.guardar(); });
     if (m) {
       if (m.t === 'pizza' || m.t === 'galletas') L.push({ i: '📥', t: 'Meter al horno', pone: 1, no: h ? 'El horno está ocupado con ' + min(C.nombre(h)) + '.' : m.t === 'pizza' ? m.prep === 'lista' ? '' : ['horneada', 'cortada'].includes(m.prep) ? 'Ya está horneada.' : 'Le falta: termina de prepararla en una mesa.' : m.prep === 'cortada' ? '' : ['masa', 'extendida'].includes(m.prep) ? 'Primero dale forma con un molde.' : 'Ya están horneadas.', f: horno('Hornear', () => Acc.pasar(m, { k: 'en', o: it.id, r: 1 })) });
-      if (m.t === 'verduras') L.push({ i: '🍲', t: 'Echar a la olla', pone: 1, no: !o ? 'Primero pon la olla con agua.' : m.prep !== 'picada' ? 'Primero pícalas en una mesa.' : o.prep !== 'agua' ? 'La olla ya tiene algo.' : '', f: H('Echar', async () => { await Acc.ir(it, { frente: 1 }); await Preparar.echar(m,p0); o.prep = 'cruda'; o.ing = m.ing; o.q = 4; o.temp = Math.min(o.temp, 0.3); C.quitar(m); Acc.vuelo = null;  Casa.guardar(); }) });
+      if (m.t === 'verduras') L.push(cocinarSopa(m, it));
+      if (m.t === 'sopa' && C.comible(m)) L.push(comerOp(m));
       if (m.t === 'olla') L.push({ i: '🍲', t: 'Poner la olla', pone: 1, no: o ? 'La hornilla está ocupada.' : '', f: H('Poner', async () => { await Acc.ir(it, { frente: 1 }); await Acc.pasar(m, { k: 'en', o: it.id, r: 0 }); Casa.guardar(); }) });
       if (m.t === 'taza' && ['leche', 'cacao'].includes(m.prep)) L.push({ i: '☕', t: 'Calentar en la hornilla', no: 'Las tazas se calientan en el microondas.' });
     } else {
@@ -45,9 +78,14 @@ Object.assign(Acc, (() => {
       else if (o.sucio || o.q === 0) L.push({ i: '🤲', t: 'Llevar la olla a lavar', f: H('Tomar', () => Acc.tomar(o)) });
       else if (o.prep === 'lista') L.push({ i: '🥣', t: 'Servir un tazón', d: 'Quedan ' + o.q, f: H('Servir', async () => { await Acc.ir(it, { frente: 1 }); const c = p0.clone().add(V(0, 0.12, 0)); await obra(c, 0.7, t => V(0.03, 0.06 - Math.sin(t * 4.4) * 0.08, 0)); if (o.q < 1 || C.mano()) return; o.q--; if (!o.q) { o.sucio = 1; delete o.prep; C.apagar(it, 'horn'); } C.nuevo('sopa', { q: 5, temp: Math.max(0.3, o.temp), ing: o.ing }); tono(300, 0.18, 0.06, 0, 'triangle'); Casa.guardar(); }) });
       if (o && o.prep === 'cruda' && on) L.push({ i: '🥄', t: 'Revolver', f: H('Revolver', async () => { await Acc.ir(it, { frente: 1 }); await Preparar.gesto(o,'revolver'); const a = C.ap[it.id] && C.ap[it.id].horn; if (a && a.on) a.r = Math.max(0.2, a.r - 3); }) });
-      if (o && o.q > 0 && o.prep !== 'agua' || on) L.push({ i: '🔥', t: on ? 'Apagar la hornilla' : 'Encender la hornilla', no: !on && o.temp > 0.9 && o.prep === 'lista' ? 'La sopa ya está caliente.' : '', f: H('Hornilla', async () => { await Acc.ir(it, { frente: 1 }); await Acc.alcanza(() => per, 0.25, async () => { if (on) C.apagar(it, 'horn'); else { C.encender(it, 'horn'); if (o.prep === 'lista') C.ap[it.id].horn.r = C.ap[it.id].horn.T = 6; } son('ui-clic', it); if (!on) Sfx.noise(0.3, 0.08, 0, 1400, 'bandpass'); }); Casa.guardar(); }) }); else if (o && o.prep === 'agua') L.push({ i: '🔥', t: 'Encender la hornilla', no: 'Solo tiene agua. Échale verduras picadas primero.' });
+      if (o && o.q > 0 && o.prep !== 'agua' || on) L.push({ i: '🔥', t: on ? 'Pausar hornilla' : 'Encender la hornilla', no: !on && o.temp > 0.9 && o.prep === 'lista' ? 'La sopa ya está caliente.' : '', f: H('Hornilla', async () => { await Acc.ir(it, { frente: 1 }); await Acc.alcanza(() => per, 0.25, async () => { if (on) C.apagar(it, 'horn'); else { C.encender(it, 'horn'); if (o.prep === 'lista') C.ap[it.id].horn.r = C.ap[it.id].horn.T = 6; } son('ui-clic', it); if (!on) Sfx.noise(0.3, 0.08, 0, 1400, 'bandpass'); }); Casa.guardar(); }) }); else if (o && o.prep === 'agua') L.push({ i: '🔥', t: 'Encender la hornilla', no: 'Solo tiene agua. Échale verduras picadas primero.' });
       if (h && !hor && it.ab) L.unshift({ i: '🤲', t: 'Sacar ' + min(C.nombre(h)), f: H('Sacar', async () => { await Acc.tomar(h); if (C.ap[it.id]) delete C.ap[it.id].horno; Casa.guardar(); }) });
-      if (o && o.prep && !on) L.push({ i: '🤲', t: 'Tomar la olla', f: H('Tomar', () => Acc.tomar(o)) });
+      if (o && o.prep && !on) L.push({ i: '🤲', t: 'Tomar la olla', f: H('Tomar', async () => {
+        if (C.andando(it,'horn')) throw Acc.no('Pausa la hornilla primero.');
+        await Acc.tomar(o);
+        if (C.ap[it.id]) delete C.ap[it.id].horn;
+        Casa.guardar();
+      }) });
     }
     if (hor) L.unshift({ i: '⏸️', t: 'Apagar el horno', f: H('Apagar', async () => { await Acc.ir(it, { frente: 1 }); await Acc.alcanza(() => per, 0.25, async () => C.apagar(it, 'horno')); }) }); else if (h && !it.ab && (h.prep === 'lista' || h.prep === 'cortada')) L.unshift({ i: '🔥', t: C.ap[it.id] && C.ap[it.id].horno ? 'Seguir horneando' : 'Encender el horno', f: H('Hornear', async () => { await Acc.ir(it, { frente: 1 }); await Acc.alcanza(() => per, 0.25, async () => { C.encender(it, 'horno'); Sfx.noise(0.3, 0.08, 0, 700, 'bandpass'); }); }) });
     const p = puertas(it, T, 'el horno'); if (h && it.ab) L.unshift(p); else if (h && !hor && !it.ab && !['lista', 'cortada'].includes(h.prep) || hor) { if (!hor) L.unshift(p); } else L.push(p); return L;
@@ -71,7 +109,7 @@ Object.assign(Acc, (() => {
   U.caja = it => [{ i: '💵', t: it.ab ? 'Cerrar la caja' : 'Cobrar', f: H('Caja', async () => { await Acc.ir(it); const c = Acc.centro(it); await Acc.alcanza(() => c, 0.25, async () => { Casa.abrir(it, !it.ab, true); son('campanita-tienda', it, { vol: 0.5 }); }); if (it.ab) pf('🪙', c, 4, 0.2); }) }];
 
   /* ------------------------------------------- mesas: preparar y servir */
-  const RECETAS = [['🍕', 'Pizza desde cero', 'Masa, salsa, queso y toppings', 'pizza', { q: 8, prep: 'masa' }], ['🥕', 'Picar verduras', 'Para la sopa', 'verduras', { q: 1, prep: 'entera', ing: ['zanahoria', 'papa', 'elote', 'tomate'] }], ['🥪', 'Sándwich', 'Elige las capas', 'sandwich', { q: 6, prep: 'pan' }], ['🍪', 'Galletas', 'Con molde y glaseado', 'galletas', { q: 6, prep: 'masa' }], ['☕', 'Chocolate caliente', 'Leche, cacao y calor', 'taza', { q: 4, prep: 'leche' }]];
+  const RECETAS = [['🍕', 'Pizza desde cero', 'Masa, salsa, queso y toppings', 'pizza', { q: 8, prep: 'masa' }], ['🥕', 'Sopa de verduras', 'Pica las verduras y elige Cocinar sopa', 'verduras', { q: 1, prep: 'entera', ing: ['zanahoria', 'papa', 'elote', 'tomate'] }], ['🥪', 'Sándwich', 'Elige las capas', 'sandwich', { q: 6, prep: 'pan' }], ['🍪', 'Galletas', 'Con molde y glaseado', 'galletas', { q: 6, prep: 'masa' }], ['☕', 'Chocolate caliente', 'Leche, cacao y calor', 'taza', { q: 4, prep: 'leche' }]];
   const preparar = it => ({ i: '👩‍🍳', t: 'Preparar algo aquí', f: H('Preparar', async () => { await Acc.ir(it); const i = await Acc.elegir('¿Qué quieres preparar?', RECETAS.map((r, k) => ({ i: r[0], t: r[1], d: r[2], k }))), r = RECETAS[i], M = Acc.mesaDe(it), y = Acc.yo(), q = V(y.x + Math.sin(G.player.yaw) * 0.6, 0, y.z + Math.cos(G.player.yaw) * 0.6); q.y = Acc.punto(it, [0, M.y, 0]).y; const p = Acc.sitio(it, C.TIPOS[r[3]].r, q); if (!p) throw Acc.no('No hay lugar en «' + Acc.nom(it) + '». Quita algo primero.'); const w = Acc.punto(it, [p[0], M.y, p[1]]); await Acc.alcanza(() => w, 0.3, async () => { C.nuevo(r[3], Object.assign({ temp: 0.3 }, JSON.parse(JSON.stringify(r[4]))), { k: 'sobre', o: it.id, p, g: +(G.player.yaw + Math.PI - Acc.giroDe(it)).toFixed(3) }); Sfx.pop(); }); Casa.guardar(); }) });
   const serv = (it, m) => [{ i: '🍽️', t: (m.t === 'cosa' ? 'Poner ' : 'Servir ') + (m.t === 'cosa' ? min(C.nombre(m)) : 'aquí'), pone: 1, f: H('Servir', async () => { await Acc.poner(it); Casa.guardar(); }) }, { i: '👆', t: 'Elegir el lugar', pone: 1, f: H('Servir', async o => { o.para = 'Cancelar'; const hs = await Acc.senalar('Toca el lugar de la mesa donde lo quieres'), h = hs.find(q => { let z = q.object; while (z && !z.userData.casa) z = z.parent; return z && z.userData.casa === it.id; }) || hs[0]; if (!h) throw Acc.no('Ahí no hay mesa.'); await Acc.poner(it, V(h.point.x - Jardin.X0, h.point.y, h.point.z), null, true); Casa.guardar(); }) }];
   const usoMesa = (it, m) => m ? serv(it, m) : ['vitrina', 'cajones', 'libro'].includes(Acc.T(it).acc) || Acc.chica(it) ? [] : [Recetas.libroOp(it,false,RECETAS),preparar(it)];
@@ -92,7 +130,8 @@ Object.assign(Acc, (() => {
         if (e.prep === 'horneada') P('🔪', 'Cortar en porciones', async p => { await Cocina.cortar(e); });
         if (e.prep === 'cortada') P('🍽️', 'Servir una porción', () => Recetas.servir(e), 'Quedan ' + e.q);
       }
-      if (t === 'verduras' && e.prep === 'entera') P('🔪', 'Picar', async p => { await Preparar.gesto(e,'picar');e.prep = 'picada'; });
+      if (t === 'verduras' && e.prep === 'entera') P('🔪', 'Picar', async p => { await Preparar.gesto(e,'picar');e.prep = 'picada'; UI.toast('🥕 Toca las verduras y elige «Cocinar sopa».', 2600); });
+      if (t === 'verduras' && e.prep === 'picada' && !m) L.push(cocinarSopa(e));
       if (t === 'sandwich') { if (e.prep === 'pan') P('🧀', 'Elegir las capas', async p => { const k = await Acc.elegir('¿Qué lleva tu sándwich?', ing(['queso', 'jamon', 'lechuga', 'tomate', 'pepino', 'aguacate']), { varias: 1, min: 1, max: 5, listo: 'Armarlo', cols: 1 }); await Preparar.gesto(e,'armar',k);e.ing=k;e.prep = 'entero'; }); if (e.prep === 'entero') P('🔪', 'Cortar a la mitad', async p => { await Preparar.gesto(e,'partir');e.prep='cortado'; e.q = 6; }); if (e.prep === 'cortado') P('🍽️', 'Servir una mitad', async p => { await Acc.alcanza(() => p, 0.3, async () => { if (C.mano() || e.q < 3) return; e.q -= 3; C.nuevo('sandwich', { q: 3, prep: 'mitad', ing: e.ing, temp: e.temp }); if (!e.q) { e.sucio = 1; delete e.prep; delete e.ing; } Sfx.pop(); }); }); }
       if (t === 'taza' && e.prep === 'leche') P('🍫', 'Mezclar cacao', async p => { await Preparar.gesto(e,'cacao');e.prep='cacao'; UI.toast('Ahora caliéntalo en el microondas', 1700); });
       if (t === 'galletas') {
@@ -101,32 +140,79 @@ Object.assign(Acc, (() => {
         if (e.prep === 'bandeja') P('🍪', 'Tomar una galleta', async p => { await Acc.alcanza(() => p, 0.3, async () => { if (C.mano() || !e.q) return; e.q--; C.nuevo('galleta', { q: 3, molde: e.molde, col: e.col }); if (!e.q) { e.sucio = 1; delete e.prep; } Sfx.pop(); }); }, 'Quedan ' + e.q);
       }
     }
-    if (C.comible(e) && Acc.sentada) L.unshift(comerOp(e)); L.push(tomar()); return Recetas.opciones(e,L);
+    if (C.comible(e) && (Acc.sentada || (!m && su && t === 'sopa'))) L.unshift(comerOp(e)); L.push(tomar()); return Recetas.opciones(e,L);
   };
-  const comerOp = e => ({ i: C.TIPOS[e.t].i, t: ['taza', 'vaso'].includes(e.t) ? 'Beber' : 'Comer', f: H('Comer', o => comer(e, o)) });
+  const comerOp = e => ({ i: C.TIPOS[e.t].i, t: ['taza', 'vaso','helado','lata'].includes(e.t) ? 'Beber' : 'Comer', f: H('Comer', o => comer(e, o)) });
 
   /* ----------------------------------------------- comer de verdad */
   // Cada bocado sale del plato, llega a la boca y entonces (no antes) baja la cantidad
+  const accionEnMano = e => {
+    if (C.comible(e)) return comerOp(e);
+    if (e.t === 'verduras' && e.prep === 'picada') return cocinarSopa(e);
+    return null;
+  };
   const comer = (e,o) => Preparar.comer(e,o);
 
   /* ================================================ sentarse, dormir */
   const plazaCerca = (it, tipo) => { const y = Acc.yo(); return Acc.plazas(it, tipo).sort((a, b) => Math.hypot(a.p.x - y.x, a.p.z - y.z) - Math.hypot(b.p.x - y.x, b.p.z - y.z)); };
   U.asiento = (it, T) => { const P = plazaCerca(it, 'asiento'); return P.map((p, i) => ({ i: '🪑', t: P.length > 1 ? ['Sentarse aquí', 'Sentarse en medio', 'Sentarse al otro lado'][i === P.length - 1 && i ? 2 : i] : 'Sentarse', f: H('Sentarse', () => Acc.sentar(p)) })); };
-  U.columpio = it => [{ i: '🎠', t: 'Columpiarse', f: H('Columpio', () => Acc.sentar(Acc.plazas(it, 'asiento')[0], { balancea: 1, cada: (dt, S, P) => { const a = Math.sin(G.time * 1.9) * 0.5; G.player.pos.z += Math.cos(P.g) * Math.sin(a) * 0.9; G.player.pos.x += Math.sin(P.g) * Math.sin(a) * 0.9; G.player.pos.y += (1 - Math.cos(a)) * 0.9; } })) }];
+  U.columpio = (it,T,m) => [{
+    i:'🎠', t:'Columpiarse', no:m ? 'Deja lo que llevas para sujetar las cuerdas.' : '',
+    f:H('Columpio', () => Acc.sentar(Acc.plazas(it,'asiento')[0], {
+      balancea:1,
+      cada(dt,S,P) {
+        S.t = (S.t || 0) + dt;
+        const eje = Acc.g(it).userData.hojas[0];
+        const a = Math.sin(2.18*S.t) * .48 * Math.min(1,S.t/1.65);
+        eje.rotation.x = -a;
+        eje.updateMatrix();
+        // Pasar los puntos del péndulo a la casa conserva la posición al girar el mueble.
+        const punto = (x,y) => V(x,y-1.95,0).applyMatrix4(eje.matrix).applyMatrix4(Acc.g(it).matrix);
+        P.p.copy(punto(0,.465));
+        G.player.pos.set(P.p.x+Jardin.X0, Acc.altoSentada(P), P.p.z);
+        S.agarres = [punto(-.26,.99), punto(.26,1.025)];
+        S.angulo = a;
+      },
+      pose(t,S) {
+        const a = S.angulo || 0, v = Math.cos((S.t||0)*2.18);
+        const pose = { legA:1.45+a*.36,legB:1.45+a*.36,legA2:-1.05+a*.73+v*.13,
+          legB2:-1.14+a*.73+v*.13, inclina:-a*.46, head:.04+v*.04, armA:1, armB:1 };
+        S.agarres?.forEach((p,i) => Avatar3D.alcanza(pose,i?'armB':'armA',Acc.aLocal(p),[i?1:-1,-.62,-.5]));
+        return pose;
+      }
+    }))
+  }];
   U.excusado = it => [{ i: '🚽', t: 'Sentarse', f: H('Sentarse', () => Acc.sentar(Acc.plazas(it, 'asiento')[0])) }, { i: '💧', t: 'Bajar la palanca', f: H('Palanca', async () => { await Acc.ir(it); const c = Acc.punto(it, [0.15, 0.7, -0.2]); await Acc.alcanza(() => c, 0.25, async () => Sfx.noise(1.6, 0.14, 0, 700, 'bandpass')); }) }];
   const acostar = (p, op) => H('Acostarse', () => Acc.sentar(p, op));
   U.cama = it => { const P = plazaCerca(it, 'cama'); return P.map((p, i) => ({ i: '🛏️', t: P.length > 1 && i ? 'Recostarse del otro lado' : 'Recostarse', f: acostar(p, { sale: destapar }) })); };
   const destapar = S => { if (S.cobija) { Casa.raiz.remove(S.cobija); S.cobija = null; } $('#fade').style.opacity = ''; $('#fade').style.background = ''; };
   const usoSentada = () => {
     const S = Acc.sentada, it = Acc.it(S.it), L = [], m = C.mano(), y = Acc.yo(), T = it && Acc.T(it); const sale = { i: '🧍', t: S.agua ? 'Salir' : 'Levantarse', c: 'dark', f: H('Levantarse', () => Acc.levantar(), false) }; if (!it) return [sale];
-    if (S.tipo === 'cama') { if (T.acc === 'cama' || it.fn) { L.push({ i: '🛌', t: S.cobija ? 'Destaparse' : 'Taparse', f: H('Taparse', async () => { if (S.cobija) { destapar(S); return; } const P = Acc.plazas(it, 'cama')[S.i], c = S.cobija = new THREE.Group(), col = it.c && it.c.cobija && it.c.cobija.c || '#b98cff'; C.pz(c, 'cojin', col, [0.8, 0.2, 1.2], [0, 0, 0], null, null, 'peluche'); c.position.copy(P.p).add(V(Math.sin(P.g) * 0.9, 0.2, Math.cos(P.g) * 0.9)); c.rotation.y = P.g; Casa.raiz.add(c); await espera(0.6, k => { c.position.set(P.p.x + Math.sin(P.g) * lerp(0.9, 0.32, k), P.p.y + 0.2, P.p.z + Math.cos(P.g) * lerp(0.9, 0.32, k)); }); son('papel', it, { vol: 0.3, rate: 0.7 }); }) }); L.push({ i: '😴', t: S.duerme ? 'Despertar' : 'Dormir', f: H('Dormir', async o => { o.para = 'Despertar'; o.alParar = () => { o.basta = 1; }; const f = $('#fade'); let n = 0; o.fin = () => { f.style.opacity = ''; }; while (!o.basta) { await espera(0.5, () => { f.style.opacity = Math.min(0.62, (n += 0.004) * 4); }); if (Math.random() < 0.6) pf('💤', y.clone().add(V(0, 1, 0)), 1, 0.3); } f.style.opacity = ''; UI.toast('Buenos días ☀️', 1200); }) }); } if (T.acc === 'tina') L.push(burbujas(it)); L.push(sale); return L; }
+    if (S.agua) return [burbujas(it),sale];
+    if (S.balancea) return [sale];
+    if (S.tipo === 'cama') { if (T.acc === 'cama' || it.fn) { L.push({ i: '🛌', t: S.cobija ? 'Destaparse' : 'Taparse', f: H('Taparse', async () => { if (S.cobija) { destapar(S); return; } const P = Acc.plazas(it, 'cama')[S.i], c = S.cobija = new THREE.Group(), col = it.c && it.c.cobija && it.c.cobija.c || '#b98cff'; C.pz(c, 'cojin', col, [0.8, 0.2, 1.2], [0, 0, 0], null, null, 'peluche'); c.position.copy(P.p).add(V(Math.sin(P.g) * 0.9, 0.2, Math.cos(P.g) * 0.9)); c.rotation.y = P.g; Casa.raiz.add(c); await espera(0.6, k => { c.position.set(P.p.x + Math.sin(P.g) * lerp(0.9, 0.32, k), P.p.y + 0.2, P.p.z + Math.cos(P.g) * lerp(0.9, 0.32, k)); }); son('papel', it, { vol: 0.3, rate: 0.7 }); }) }); L.push({ i: '😴', t: S.duerme ? 'Despertar' : 'Dormir', f: H('Dormir', async o => { o.para = 'Despertar'; o.alParar = () => { o.basta = 1; }; const f = $('#fade'); let n = 0; o.fin = () => { f.style.opacity = ''; }; while (!o.basta) { await espera(0.5, () => { f.style.opacity = Math.min(0.62, (n += 0.004) * 4); }); if (Math.random() < 0.6) pf('💤', y.clone().add(V(0, 1, 0)), 1, 0.3); } f.style.opacity = ''; UI.toast('Buenos días ☀️', 1200); }) }); } L.push(sale); return L; }
     if (m && C.comible(m)) L.push(comerOp(m)); const P = Acc.plazas(it, 'asiento')[S.i]; if (P) { const f = V(P.p.x + Math.sin(P.g) * 0.5, 0, P.p.z + Math.cos(P.g) * 0.5); let E = null, d0 = 0.62; Object.values(C.f).forEach(e => { if (e.d.k !== 'sobre') return; const l = C.lugar(e); if (!l || Math.abs(l.p.y - P.p.y - 0.25) > 0.6) return; const d = Math.hypot(l.p.x - f.x, l.p.z - f.z) - (e.t === 'pizza' && e.prep === 'cortada' || e.t === 'galletas' && e.prep === 'bandeja' ? 0.7 : 0); if (d < d0 && (C.comible(e) || !E)) { d0 = C.comible(e) ? d : d0; E = e; } }); if (E && !m) { if (C.comible(E)) L.push(comerOp(E)); else if (E.t === 'pizza' && E.prep === 'cortada' && E.caja!==1 || E.t === 'galletas' && E.prep === 'bandeja') L.push({ i: C.TIPOS[E.t].i, t: E.t === 'pizza' ? 'Servirse una porción' : 'Tomar una galleta', f: H('Servirse', async () => { if(E.t==='pizza')return Recetas.servir(E); const p = C.lugar(E).p; await Acc.alcanza(() => p, 0.3, async () => { if (C.mano() || E.q < 1) return; E.q--; C.nuevo(E.t === 'pizza' ? 'porcion' : 'galleta', E.t === 'pizza' ? { q: 4, temp: E.temp, ing: E.ing } : { q: 3, molde: E.molde, col: E.col }); if (!E.q) { E.sucio = 1; delete E.prep; } }); Casa.guardar(); }) }); else if (E.sucio) L.push({ i: '🤲', t: 'Recoger ' + min(C.nombre(E)), f: H('Recoger', async () => { await Acc.tomar(E); Casa.guardar(); }) }); }
       if (m) { const M = Acc.todos().find(q => { const z = Acc.mesaDe(q); if (!z || !Acc.g(q)) return false; const l = f.clone().applyMatrix4(Acc._inv(Acc.g(q))), h = Acc.punto(q, [0, z.y, 0]).y; return Math.abs(h - P.p.y - 0.25) < 0.5 && l.x > z.x0 - 0.1 && l.x < z.x1 + 0.1 && l.z > z.z0 - 0.1 && l.z < z.z1 + 0.1; }); if (M) L.push({ i: '🍽️', t: 'Poner en la mesa', f: H('Poner', async () => { const z = Acc.mesaDe(M), q = f.clone(); q.y = Acc.punto(M, [0, z.y, 0]).y; const p = Acc.sitio(M, Acc.radioDe(m), q); if (!p) throw Acc.no('No hay lugar en la mesa.'); if (m.t === 'cosa') throw Acc.no('Levántate para acomodar los adornos.'); await Acc.pasar(m, { k: 'sobre', o: M.id, p, g: +(P.g + Math.PI - Acc.giroDe(M)).toFixed(3) }); Casa.guardar(); }) }); } }
     const cine = funcion(it); if (cine) L.push(cine); if (!m && Acc.todos().some(q => Acc.T(q).acc === 'libro' && Acc.lejos(q, V(y.x, S.piso, y.z)) < 7.5)) L.push({ i: '📖', t: 'Leer un libro', f: H('Leer', o => leer(o)) }); L.push(sale); return L;
   };
   U.hamaca = it => [{ i: '🌴', t: 'Mecerse', f: acostar(Acc.plazas(it, 'cama')[0], { cada: (dt, S, P) => { const g = Acc.g(it), a = Math.sin(G.time * 1.5) * 0.28; if (g.userData.hojas) g.userData.hojas[0].rotation.x = a; const w = Math.sin(P.g + Math.PI / 2), z = Math.cos(P.g + Math.PI / 2); G.player.pos.x -= w * Math.sin(a) * 0.9 * -1; G.player.pos.z += z * Math.sin(a) * 0.9; G.player.pos.y += (1 - Math.cos(a)) * 0.9; }, sale: () => { const g = Acc.g(it); if (g && g.userData.hojas) g.userData.hojas[0].rotation.x = 0; } }) }];
-  const burbujas = it => ({ i: '🫧', t: 'Hacer burbujas', f: H('Burbujas', async () => { const c = Acc.centro(it); await espera(1.6, () => { if (Math.random() < 0.3) pf('🫧', c.clone().add(V(rand(-0.4, 0.4), 0.3, rand(-0.2, 0.2))), 1, 0.18); }); Sfx.pop(); }) });
-  U.tina = it => [{ i: '🛁', t: 'Darse un baño', f: acostar(Acc.plazas(it, 'cama')[0], { al: S => { S.agua = 1; Sfx.noise(0.8, 0.1, 0, 900, 'bandpass'); pf('🫧', Acc.centro(it), 5, 0.2); } }) }];
+  const burbujas = it => ({ i: '🫧', t: 'Hacer burbujas', f: H('Burbujas', async () => { await espera(1.6, () => { if (Math.random() < 0.3) pf('🫧', Acc.punto(it,[rand(-.38,.58),.51,rand(-.21,.21)]), 1, .18); }); Sfx.pop(); }) });
+  U.tina = (it,T,m) => [{
+    i:'🛁', t:'Darse un baño', no:m ? 'Deja lo que llevas antes de entrar en la tina.' : '',
+    f:H('Baño', () => Acc.sentar(Acc.plazas(it,'asiento')[0], {
+      agua:true,
+      pose(t) {
+        const r = Math.sin(t*1.6);
+        return {legA:2.05,legB:1.97,legA2:-1.05,legB2:-.98,
+          inclina:-.16+r*.016,head:.09+r*.029,heady:Math.sin(.64*t)*.13,
+          armA:.42,armB:.45,armA2:1.12+r*.05,armB2:1.05-r*.05,armAz:-.1,armBz:.1};
+      },
+      al() {
+        Sfx.noise(.8,.1,0,900,'bandpass');
+        pf('🫧', Acc.punto(it,[.15,.48,0]),5,.2);
+      }
+    }))
+  }];
 
   /* ============================================== puertas y ventanas */
   ['puerta', 'ventana'].forEach(k => { U[k] = (it, T) => [puertas(it, T, it.t === 'porton' ? 'el portón' : k === 'puerta' ? 'la puerta' : 'la ventana')]; });
@@ -231,5 +317,5 @@ Object.assign(Acc, (() => {
     Acc.todos().forEach(it => { const g = Acc.g(it); if (it.t === 'lavadora' && it.on && g) { it._x = (it._x || 0) + dt; g.position.x = it.p[0] + Math.sin(G.time * 40) * 0.004; if (it._x > 12) { it._x = 0; g.position.x = it.p[0]; Casa.activar(it, 0); Acc.pitido(it); } } });
     const A = mascota(), P = A && A.pedido; if (P) { const it = Acc.it(P.it); if (!it) { A.pedido = null; return; } const f = A.f.g.position; P.en = Math.hypot(f.x - Jardin.X0 - it.p[0], f.z - it.p[2]) < 0.75; if (P.en) { P.t += dt; if (P.modo === 'come') { if (P.t > 1) { P.t = 0; if ((it.on || 0) > 0) { Casa.activar(it, it.on - 1); Sfx.nom(); pf('✨', Acc.centro(it), 1, 0.12); } else { A.pedido = null; Sfx.love(); } } } else if (P.t > 3) { P.t = 0; G.puff('💤', f.clone().add(V(0, 0.7, 0)), 1, 0.3); } } }
   }
-  return { USOS: U, usoMesa, usoComida, usoSentada, usoFuncion, comer, menuHora, canalMat, canales, siempre, sobreHielo, patinar, nadar, horaTxt, pintarHora() { if (Acc.menuAb && Acc.menuAb.L[0] && Acc.menuAb.L[0].t && /^Real/.test(Acc.menuAb.L[0].t)) Acc.cerrarMenu(); } };
+  return { USOS: U, accionEnMano, usoMesa, usoComida, usoSentada, usoFuncion, comer, menuHora, canalMat, canales, siempre, sobreHielo, patinar, nadar, horaTxt, pintarHora() { if (Acc.menuAb && Acc.menuAb.L[0] && Acc.menuAb.L[0].t && /^Real/.test(Acc.menuAb.L[0].t)) Acc.cerrarMenu(); } };
 })());

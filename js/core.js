@@ -216,39 +216,68 @@ const Input = {
 
   init() {
     const L = $('#touch-layer'), joy = $('#joy'), knob = $('#joy-knob');
-    const R = 56;
-    const endJoy = () => { this.joyId = null; this.mx = this.my = 0; joy.style.display = 'none'; };
+    const endJoy = this.endJoy = () => {
+      this.joyId = null;
+      this.mx = this.my = 0;
+      joy.classList.remove('activo');
+      joy.style.left = joy.style.top = knob.style.transform = '';
+    };
+    const stick = (x,y) => {
+      const dx = x - this.jx, dy = y - this.jy, l = Math.hypot(dx,dy);
+      // La base sigue al dedo si rebasa el aro. Así se puede invertir la marcha sin volver al inicio.
+      if (l > this.radio * 1.35) {
+        const k = 1-this.radio*1.35/l;
+        this.jx += dx*k; this.jy += dy*k;
+      }
+      joy.style.left = this.jx+'px'; joy.style.top = this.jy+'px';
+      const u = Math.min(1, this.radio/Math.max(l,1));
+      knob.style.transform = 'translate('+dx*u+'px,'+dy*u+'px)';
+      const fuerza = clamp((l-6)/(this.radio*.92-6),0,1)/Math.max(1,l);
+      this.mx = dx*fuerza; this.my = -dy*fuerza;
+    };
+    document.addEventListener('pointerdown', e => {
+      document.body.classList.toggle('tactil',e.pointerType !== 'mouse');
+      if (!e.target.closest('.atajos')) UI.cerrarAtajos();
+    },true);
     L.addEventListener('pointerdown', e => {
       e.preventDefault();
       try { L.setPointerCapture(e.pointerId); } catch (_) { }
       // Arrastre libre (por ejemplo, sobar a una mascota con el dedo): si el modo lo toma, no mueve la cámara
       if (this.onDrag && this.dragId == null && this.onDrag('down', e.clientX, e.clientY)) { this.dragId = e.pointerId; return; }
       this.taps[e.pointerId] = { x: e.clientX, y: e.clientY, t: performance.now() };
-      const busy = G.busy;
-      if (e.pointerType !== 'mouse' && e.clientX < innerWidth / 2 && this.joyId === null && !busy) {
-        this.joyId = e.pointerId; this.jx = e.clientX; this.jy = e.clientY;
-        joy.style.display = 'block'; joy.style.left = this.jx + 'px'; joy.style.top = this.jy + 'px';
-        knob.style.transform = 'translate(0,0)';
+      const x=e.clientX,y=e.clientY, tactil=e.pointerType!=='mouse';
+      if (tactil && this.joyId == null && !G.busy && x < innerWidth*.44 && y > innerHeight*.38) {
+        const b = joy.getBoundingClientRect(), cx=b.x+b.width/2, cy=b.y+b.height/2;
+        const fijo=b.width>0 && Math.hypot(x-cx,y-cy) <= b.width*.53;
+        this.radio = clamp((b.width||116)*.335,32,46);
+        this.joyId=e.pointerId;
+        this.jx=fijo?cx:x; this.jy=fijo?cy:y;
+        joy.classList.add('activo');
+        if (fijo) this.taps[e.pointerId].movido=true;
+        stick(x,y);
       } else if (this.lookId === null) {
         this.lookId = e.pointerId; this.lastX = e.clientX; this.lastY = e.clientY; this.dedo = e.pointerType !== 'mouse'; G.cam.vy = G.cam.vp = 0;
       } else if (this.pinchId == null) {
         // Segundo dedo en la zona de cámara: pellizco para acercar o alejar
+        delete this.taps[this.lookId]; delete this.taps[e.pointerId];
+        this.lx = this.ly = 0;
         this.pinchId = e.pointerId; this.px = e.clientX; this.py = e.clientY;
         this.pinch0 = Math.max(30, Math.hypot(this.px - this.lastX, this.py - this.lastY)); this.zoom0 = G.cam.zoom || 1;
       }
     });
     L.addEventListener('pointermove', e => {
+      const inicio=this.taps[e.pointerId];
+      if (inicio && !inicio.movido) {
+        inicio.movido = Math.hypot(e.clientX-inicio.x,e.clientY-inicio.y) > (e.pointerType==='mouse'?3:6);
+        if (!inicio.movido && this.lookId===e.pointerId) return;
+      }
       if (e.pointerId === this.dragId) { if (this.onDrag) this.onDrag('move', e.clientX, e.clientY); return; }
       if (this.pinchId != null && (e.pointerId === this.pinchId || e.pointerId === this.lookId)) {
         if (e.pointerId === this.pinchId) { this.px = e.clientX; this.py = e.clientY; } else { this.lastX = e.clientX; this.lastY = e.clientY; }
         this.setZoom(this.zoom0 * this.pinch0 / Math.max(30, Math.hypot(this.px - this.lastX, this.py - this.lastY))); return;
       }
       if (e.pointerId === this.joyId) {
-        let dx = e.clientX - this.jx, dy = e.clientY - this.jy;
-        const l = Math.hypot(dx, dy);
-        if (l > R) { dx = dx / l * R; dy = dy / l * R; }
-        knob.style.transform = `translate(${dx}px,${dy}px)`;
-        this.mx = dx / R; this.my = -dy / R;
+        stick(e.clientX,e.clientY);
       } else if (e.pointerId === this.lookId) {
         this.lx += e.clientX - this.lastX; this.ly += e.clientY - this.lastY;
         this.lastX = e.clientX; this.lastY = e.clientY;
@@ -259,18 +288,26 @@ const Input = {
       const tp = this.taps[e.pointerId]; delete this.taps[e.pointerId];
       if (e.pointerId === this.joyId) endJoy();
       if (e.pointerId === this.pinchId) this.pinchId = null;
-      if (e.pointerId === this.lookId) { this.lookId = null; this.pinchId = null; }
-      if (tp && e.type === 'pointerup' && this.onTap && performance.now() - tp.t < 450 &&
+      if (e.pointerId === this.lookId) {
+        this.lookId = this.pinchId ?? null;
+        if (this.lookId != null) {this.lastX=this.px; this.lastY=this.py;}
+        this.pinchId = null;
+      }
+      if (tp && !tp.movido && e.type === 'pointerup' && this.onTap && performance.now() - tp.t < 450 &&
         Math.hypot(e.clientX - tp.x, e.clientY - tp.y) < 14) this.onTap(e.clientX, e.clientY);
     };
     L.addEventListener('pointerup', up); L.addEventListener('pointercancel', up);
+    L.addEventListener('lostpointercapture', up);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)this.reset();});
+    addEventListener('orientationchange',()=>this.reset());
     L.addEventListener('contextmenu', e => e.preventDefault());
 
     const typing = e => /^(TEXTAREA|INPUT)$/.test(e.target.tagName);
     addEventListener('keydown', e => {
       if (typing(e)) return;
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-      if (!this.keys[e.code] || e.code === 'Space') UI.pressKey(e.code);
+      if (e.code === 'Escape') UI.cerrarAtajos();
+      if (!e.repeat && !this.keys[e.code]) UI.pressKey(e.code);
       this.keys[e.code] = true;
     });
     addEventListener('keyup', e => { this.keys[e.code] = false; });
@@ -294,14 +331,19 @@ const Input = {
     ['zoom-mas', 'zoom-menos'].forEach((id, i) => $('#' + id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); Sfx.click(); this.setZoom((G.cam.zoom || 1) * (i ? 1.25 : 0.8)); }));
   },
   // De muy cerquita (0.1 = sus propios ojos, primera persona) a un poco más lejos que lo normal
+  distanciaMinima() { return Math.min(2.12, (G.cam.head || 1.5)*1.42); },
   setZoom(z) {
+    G.cam.detalle=null;
     const a = G.cam.zoom || 1;
-    if (a <= 0.1 && z > a) z = Math.max(z, 0.2); else if (z < 0.17) z = 0.1;
+    const limite = G.cam.override ? .17 : Math.max(.17, this.distanciaMinima()/G.cam.dist);
+    if (a <= .1 && z > a) z = Math.max(z, limite);
+    else if (z < limite && z < a) z = .1;
     G.cam.zoom = clamp(z, 0.1, 1.7);
   },
   reset() {
     this.keys = {}; this.mx = this.my = 0; this.joyId = null; this.lookId = null; G.cam.py = G.cam.pp = G.cam.vy = G.cam.vp = 0; this.pinchId = null; this.lx = this.ly = 0;
-    $('#joy').style.display = 'none';
+    this.taps={}; this.dragId=null; this.endJoy?.(); UI.cerrarAtajos();
+    if (G.player) G.player.jumpQ=0;
   },
   getMove() {
     let x = this.mx, y = this.my; const k = this.keys;
@@ -316,25 +358,79 @@ const Input = {
 /* ------------------------------------------------------------------ UI */
 const UI = {
   actions: [], sig: null, toastT: null,
+  cerrarAtajos() {
+    if (!this.atajos) return;
+    this.atajos = false;
+    $('#actions').classList.remove('abierto');
+    $('#actions .desplegar')?.setAttribute('aria-expanded','false');
+  },
+  iconoAccion(a) {
+    const trazo = d => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>';
+    const rutas = {
+      jump:'M5 12 12 5l7 7M12 6v11M7 20h10',
+      misCasas:'M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10',
+      editarCasa:'M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3M4 20h16',
+      hora:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l4 2',
+      accNo:'M6 6l12 12M18 6 6 18',
+      mas:'M5 12h.1M12 12h.1M19 12h.1',
+      accsuelta:'M4 16v4h16v-4M12 3v12m-5-5 5 5 5-5'
+    };
+    const id = String(a.id), d = rutas[id] || (id.startsWith('hora') ? rutas.hora : id.startsWith('accmas') ? rutas.mas : null);
+    return d ? trazo(d) : a.icon || '✦';
+  },
   setActions(list) {
     this.actions = list;
-    const sig = list.map(a => a.id + '|' + a.label + '|' + (a.cls || '')).join(';');
+    const sig = list.map(a => [a.id,a.label,a.key,a.icon,a.cls].join('|')).join(';');
     if (sig === this.sig) return;
     this.sig = sig;
-    const box = $('#actions'); box.innerHTML = '';
-    list.forEach(a => {
-      const b = document.createElement('button');
-      b.className = 'act ' + (a.cls || '');
-      b.innerHTML = `<b>${a.icon}</b><span>${esc(a.label)}</span>`;
-      b.addEventListener('pointerdown', e => {
+    const box = $('#actions'), salto = list.find(a => a.id === 'jump');
+    const grupo = nombre => { const g=document.createElement('div'); g.className=nombre; return g; };
+    const auxiliar = a => ['misCasas','editarCasa','mcVistas'].includes(a.id) || String(a.id).startsWith('hora');
+    const opciones = list.filter(auxiliar);
+    const activas = list.filter(a => a!==salto && !auxiliar(a));
+    // Mantener el salto en la misma coordenada incluso cuando cambia el objeto más cercano.
+    activas.sort((a,b) => Number(b.key==='KeyE') - Number(a.key==='KeyE'));
+    opciones.unshift(...activas.splice(3));
+    const boton = (a,clase='') => {
+      const b=document.createElement('button'), tecla=a.key?.replace(/^Key/,'');
+      b.className='act '+(a.cls||'')+' '+clase;
+      b.dataset.accion=a.id;
+      b.setAttribute('aria-label',a.label);
+      b.title=a.label+(tecla?' ('+tecla+')':'');
+      b.innerHTML='<b aria-hidden="true">'+this.iconoAccion(a)+'</b><span>'+esc(a.label)+'</span>'+
+        (tecla?'<kbd>'+esc(tecla==='Space'?'Espacio':tecla)+'</kbd>':'');
+      const activar = () => {
+        const cur=this.actions.find(x=>x.id===a.id);
+        this.cerrarAtajos();
+        if (cur && !G.busy) cur.fn();
+      };
+      b.addEventListener('pointerdown',e=>{
         e.preventDefault(); e.stopPropagation();
-        const cur = this.actions.find(x => x.id === a.id); if (cur) cur.fn();
+        if (e.button===0 && !b.closest('.lista-atajos')) activar();
       });
-      b.addEventListener('contextmenu', e => e.preventDefault());
-      box.appendChild(b);
+      b.addEventListener('click',e=>{if (!e.detail || b.closest('.lista-atajos')) activar();});
+      b.addEventListener('contextmenu',e=>e.preventDefault());
+      return b;
+    };
+    const grupoAccion=grupo('contexto');
+    activas.forEach((a,i)=>grupoAccion.append(boton(a,i?'alternativa':'principal')));
+    box.replaceChildren(grupoAccion);
+    if (salto) box.append(boton(salto,'salto'));
+    if (!opciones.length) {this.cerrarAtajos(); return;}
+    const menu=grupo('atajos'), panel=grupo('lista-atajos scroll'), tapa=document.createElement('button');
+    const casa=opciones.some(a=>a.id==='misCasas');
+    tapa.className='desplegar';
+    tapa.innerHTML=this.iconoAccion({id:casa?'misCasas':'mas'})+'<span>'+(casa?'Casa':'Menú')+'</span><i></i>';
+    tapa.setAttribute('aria-expanded',String(!!this.atajos));
+    tapa.addEventListener('click',()=>{
+      this.atajos=!this.atajos;
+      box.classList.toggle('abierto',this.atajos);
+      tapa.setAttribute('aria-expanded',String(this.atajos)); Sfx.click();
     });
+    for (const a of opciones) panel.append(boton(a));
+    menu.append(tapa,panel); box.append(menu);
   },
-  pressKey(code) { if (G.busy) return; const a = this.actions.find(a => a.key === code); if (a) a.fn(); },
+  pressKey(code) { if (G.busy) return; const a = this.actions.find(a => a.key === code); if (a) {this.cerrarAtajos(); a.fn();} },
   toast(msg, ms) {
     const t = $('#toast'); t.textContent = msg; t.classList.add('on');
     clearTimeout(this.toastT); this.toastT = setTimeout(() => t.classList.remove('on'), ms || 2400);
@@ -673,6 +769,7 @@ const G = {
     if (this.mode && this.mode.exit) this.mode.exit();
     UI.hideAll(); UI.top(''); UI.hint(''); UI.sig = null; UI.setActions([]);
     Input.onTap = null; Input.onDrag = null; Input.dragId = null; Input.reset();
+    this.cam.detalle=null;
     this.modeName = name; this.mode = this.modes[name];
     this.mode.enter(opts || {});
     if (this.alEntrar) { const f = this.alEntrar; this.alEntrar = null; f(name); }   // p. ej. la intro de despertar
@@ -754,7 +851,7 @@ const G = {
     if (p.moving) {
       let d = Math.atan2(wx, wz) - p.yaw;
       while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
-      p.yaw += d * Math.min(1, dt * 14);
+      p.yaw += d * (1-Math.exp(-dt*21));
     }
     p.vel.y = Math.max(-40, p.vel.y - 30 * dt);
     p.coyote = p.onGround ? 0.12 : p.coyote - dt;
@@ -813,24 +910,37 @@ const G = {
     if (!p) return;
     const ex = r => 1 - Math.exp(-dt * r);
     if (!this.busy) {
-      // Lo que se arrastra se aplica casi al instante pero sin brincos; al soltar, sigue girando un poquito
-      const sx = Input.dedo ? 0.0115 : 0.0075, sy = Input.dedo ? 0.009 : 0.006;
-      c.py -= lk.x * sx; c.pp += lk.y * sy;
-      const a = c.py * ex(26), b = c.pp * ex(26); c.py -= a; c.pp -= b;
-      c.yaw += a; c.pitch += b;
-      if (Input.lookId != null) { const k = ex(18); c.vy = lerp(c.vy, a / Math.max(dt, 1e-3), k); c.vp = lerp(c.vp, b / Math.max(dt, 1e-3), k); }
-      else { c.yaw += c.vy * dt; c.pitch += c.vp * dt; const fr = Math.exp(-dt * 5.5); c.vy *= fr; c.vp *= fr; }
-      c.pitch = clamp(c.pitch, c.minPitch, 1.45);
+      // El desplazamiento decide el giro total, independientemente de los FPS.
+      // Al levantar el dedo solo se aplica la pequeña fracción aún pendiente.
+      const sx = Input.dedo ? clamp(10/innerWidth,.011,.015) : .007;
+      const sy = Input.dedo ? clamp(2.35/innerHeight,.0048,.0072) : .0048;
+      c.py -= lk.x*sx; c.pp += lk.y*sy;
+      const k = ex(Input.lookId != null ? 54 : 72);
+      c.yaw += c.py*k;
+      c.pitch = clamp(c.pitch+c.pp*k, c.minPitch, 1.34);
+      c.py *= 1-k; c.pp *= 1-k;
+      if (c.pitch===c.minPitch || c.pitch===1.34) c.pp=0;
     } else c.py = c.pp = c.vy = c.vp = 0;
+    const foco = c.detalle;
+    if (foco) {
+      if (lk.x || lk.y || this.busy || Math.hypot(p.pos.x-foco.x,p.pos.y-foco.y,p.pos.z-foco.z)>.34) c.detalle=null;
+      else {
+        const d=foco.yaw-c.yaw;
+        c.yaw+=Math.atan2(Math.sin(d),Math.cos(d))*ex(7);
+        c.pitch=lerp(c.pitch,foco.pitch,ex(7));
+      }
+    }
     // Zoom como en Roblox (rueda, pellizco o ➕ ➖): de sus propios ojos a un poco más lejos de lo normal
-    c.zs = lerp(c.zs || 1, c.zoom || 1, ex(11));
+    const z = c.detalle && !c.fp ? clamp((c.zoom || 1)*c.dist,2.45,3.25)/c.dist : c.zoom || 1;
+    c.zs = lerp(c.zs || 1, z, ex(11));
     const fp = (c.zoom || 1) <= 0.1 && c.zs < 0.2;
     if (fp !== c.fp) { c.fp = fp; p.group.visible = !fp; }
     if (fp) { p.group.visible = false; this.shadow.visible = false; }
     // La cámara la sigue con un poquito de suavidad (si la teletransportan, salta con ella)
     if (!c.f || Math.hypot(c.f.x - p.pos.x, c.f.z - p.pos.z) > 5) c.f = { x: p.pos.x, z: p.pos.z };
-    const kf = fp ? 1 : ex(17); c.f.x = lerp(c.f.x, p.pos.x, kf); c.f.z = lerp(c.f.z, p.pos.z, kf);
-    c.ty = lerp(c.ty, p.pos.y + (c.head || 1.5) * (fp ? 1.07 : 1), ex(fp ? 22 : 10));
+    const kf = fp ? 1 : ex(24); c.f.x = lerp(c.f.x, p.pos.x, kf); c.f.z = lerp(c.f.z, p.pos.z, kf);
+    const altura = fp ? (c.head || 1.5)*1.07 : c.detalle?.altura ?? (c.head || 1.5)*.84;
+    c.ty = lerp(c.ty,p.pos.y+altura,ex(fp?22:12));
     const P = this._cp || (this._cp = new V3()), M = this._cm || (this._cm = new V3());
     this.tercera(P, M, c.f.x, c.f.z, dt);
     this.camera.position.copy(P); this.camera.lookAt(M);
@@ -839,7 +949,7 @@ const G = {
   // Posición y mirada de la cámara de siempre (también la usan las cinemáticas para terminar justo ahí)
   tercera(pos, mira, x, z, dt) {
     const c = this.cam, p = this.player, cp = Math.cos(c.pitch), sp = Math.sin(c.pitch), dx = Math.sin(c.yaw) * cp, dz = Math.cos(c.yaw) * cp;
-    const D = c.fp ? 0 : Math.max(1.1, c.dist * (dt ? c.zs : c.zoom || 1));
+    const D = c.fp ? 0 : Math.max(Input.distanciaMinima(), c.dist * (dt ? c.zs : c.zoom || 1));
     if (x == null) { x = p.pos.x; z = p.pos.z; }
     pos.set(x + dx * D, c.ty + sp * D, z + dz * D);
     if (c.fp) { pos.x -= dx * 0.12; pos.z -= dz * 0.12; }
@@ -881,6 +991,11 @@ const G = {
     const hs = this._ray.intersectObjects(this._tapa, false);
     let meta = L;
     for (const h of hs) {
+      // Al atravesar el arco de un columpio, atenuar solo el soporte que tapa la vista.
+      if (h.object.parent?.userData.t==='columpio' || h.object.parent?.parent?.userData.t==='columpio') {
+        if (h.object.userData.parte==='madera') this.velar(h.object,now);
+        continue;
+      }
       if (h.object.userData.radio < 7) {
         // Todo el adorno (por ejemplo, las capas de un arbolito) se vuelve transparente, no solo el pedazo que tapa
         const pa = h.object.parent;

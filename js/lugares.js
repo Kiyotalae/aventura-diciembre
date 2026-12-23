@@ -480,7 +480,7 @@ const Jardin = {
   entrar() {
     const p = G.player; this.vuelta = p.pos.clone();
     if (typeof Sonido !== 'undefined') Sonido.fx('puerta-madera-abre', { vol: 0.6, rate: 1.25 });
-    UI.fade(() => { this.dentro = true; this.talla(false); Casas.aparecer(); if (Casa.id === 'original') G.cam.pitch = 0.4; UI.hint(Casa.id === 'original' ? 'Tu casita por dentro 🧸' : Casas.P[Casa.id].i + ' ' + Casas.P[Casa.id].n); this.hud(); });
+    UI.fade(() => { this.dentro = true; this._zonaCasa = null; this.talla(false); Casas.aparecer(); if (Casa.id === 'original') G.cam.pitch = 0.4; UI.hint(Casa.id === 'original' ? 'Tu casita por dentro 🧸' : Casas.P[Casa.id].i + ' ' + Casas.P[Casa.id].n); this.hud(); });
     Correo.enviar('jardin_casita', 'Se hizo pequeña y entró a la casita del Jardín 🏠', { mensaje: 'Entró al interior de la casita.' }, 60000);
   },
   salirCasa() {
@@ -579,6 +579,13 @@ const Jardin = {
     const mila = (this.cats || []).some(c => c.carga) ? [{ id: 'bajarMila', icon: '🐾', label: 'Bajar a Mila', key: 'KeyG', cls: 'blue', fn: () => this.bajar() }] : [];
     const hora = { id: 'hora' + Casa.hora, icon: { auto: '🕒', amanecer: '🌅', dia: '☀️', atardecer: '🌇', noche: '🌙' }[Casa.hora], label: 'Hora', key: 'KeyH', cls: 'dark', fn: () => Acc.menuAb ? Acc.cerrarMenu() : Acc.menuHora() };
     if (this.dentro) {
+      const zona = Casa.id + (Casa.afuera ? ':patio' : ':interior');
+      if (this._zonaCasa !== zona) {
+        this._zonaCasa = zona;
+        const casa = Casas.P[Casa.id];
+        UI.hint(Casa.afuera ? '🌿 Patio de ' + (casa?.n || 'tu casita') :
+          (casa && Casa.id !== 'original' ? casa.i+' '+casa.n : 'Tu casita por dentro 🧸'));
+      }
       const A = Acc.botones(); if (Acc.op || Acc.menuAb && Acc.menuAb.clic) return A; const quieta = Acc.sentada || Acc.zona, sal = Lugares.acciones([]), v = Casa.visita; if (quieta) return A.concat(hora);
       if (A.some(b => b.key === 'KeyE') && sal.length > 1) { if (G.near) sal[1].key = 'KeyR'; }
       return sal.concat(A, mila, v ? v.botones() : [{ id: "editarCasa", icon: "🛠️", label: "Editar casa", key: "KeyC", cls: "gold", fn: () => UI.fade(() => CasaEditor.entrar()) }, { id: 'misCasas', icon: '🏘️', label: 'Mis casas', key: 'KeyV', cls: 'gold', fn: () => MisCasas.abrir() }], hora);

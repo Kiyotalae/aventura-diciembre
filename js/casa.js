@@ -310,7 +310,7 @@ const Casa = {
       const af = this.afuera ? 1 : 0; this._af = this._af == null ? af : lerp(this._af, af, 1 - Math.exp(-dt * 4));
       W.hemi.intensity = lerp(Math.min(W.hemi.intensity, lerp(0.88, 0.64, nk)), W.hemi.intensity, this._af); W.sol.intensity = lerp(Math.min(W.sol.intensity, lerp(0.38, 0.26, nk)), W.sol.intensity, this._af);
       W.hemi.groundColor.lerp(this._gn || (this._gn = new THREE.Color(0x6a6390)), nk * 0.7);
-      const nu = this.id === 'original' ? 1 : lerp(lerp(0.8, 0.7, nk), lerp(0.52, 0.92, nk), this._af), so = this.id === 'original' ? 1 : lerp(lerp(0.82, 1, nk), lerp(0.62, 1, nk), this._af); W.hemi.intensity *= nu; W.sol.intensity *= so; this._lam = this.id === 'original' ? 1 : lerp(0.42, 0.62, nk); // las casas nuevas traen lámparas en cada cuarto: de día alumbran menos para no quemar los pisos
+      const nu = this.id === 'original' ? 1 : lerp(lerp(0.69, 0.7, nk), lerp(0.52, 0.92, nk), this._af), so = this.id === 'original' ? 1 : lerp(lerp(0.55, 1, nk), lerp(0.62, 1, nk), this._af); W.hemi.intensity *= nu; W.sol.intensity *= so; this._lam = this.id === 'original' ? 1 : lerp(0.28, 0.62, nk); // las casas nuevas traen lámparas en cada cuarto: de día alumbran menos para no quemar los pisos
       W.hemi.intensity *= A.i; W.sol.intensity *= Math.min(1.5, A.i); if (A.c !== '#ffffff') W.hemi.color.multiply(this._ca && this._ca._h === A.c ? this._ca : (this._ca = Object.assign(new THREE.Color(A.c), { _h: A.c })));
     }
     this._tl = (this._tl || 0) - dt; const foco = this.editando && typeof CasaEditor !== 'undefined' ? CasaEditor.cam.o : p ? this._fo || (this._fo = new V3()) : null; if (foco && foco === this._fo) foco.set(p.pos.x - Jardin.X0, p.pos.y + 1, p.pos.z);

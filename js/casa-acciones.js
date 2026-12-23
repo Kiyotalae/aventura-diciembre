@@ -27,7 +27,9 @@ const Acc = {
   // Centro de la jaladera (o de la hoja) para que la mano la alcance de verdad
   asa(it, n) {
     const g = this.g(it), H = g && g.userData.hojas; if (!H) return this.centro(it); n = n || 0; const T = this.T(it), ks = Object.keys(T._g).filter(k => k.endsWith('@' + n)), k = ks.find(q => /^(jaladeras|pomo|metal|boton2|oro|tecla)@/.test(q)) || ks[0]; if (!k) return this.centro(it);
-    const c = T._g[k].boundingBox.getCenter(new V3()), v = H[n]; g.updateMatrixWorld(true); c.sub(new V3(...v.userData.h.eje)).applyMatrix4(v.matrixWorld); c.x -= Jardin.X0; return c;
+    const c = T._g[k].boundingBox.getCenter(new V3()), v = H[n];
+    if (it.t === 'comoda') c.x = this.yo().applyMatrix4(this._inv(g)).x < 0 ? -.26 : .26;
+    g.updateMatrixWorld(true); c.sub(new V3(...v.userData.h.eje)).applyMatrix4(v.matrixWorld); c.x -= Jardin.X0; return c;
   },
   centro(it) { const b = CasaCat.armar(it.t)._bb; return this.punto(it, [(b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2]); },
   frente(it) { const b = CasaCat.armar(it.t)._bb; return this.punto(it, [(b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, b.max.z]); },
@@ -65,7 +67,9 @@ const Acc = {
   // Lugares libres alrededor de un objeto, primero los de su frente
   lugares(it, op) {
     op = op || {}; const c = op.p || this.centro(it), g = this.giroDe(it), y0 = G.player.pos.y, C = this.cerca(99).filter(q => { const m = q.mesh.position; return Math.abs(m.x - Jardin.X0 - c.x) < q.hx + 11 && Math.abs(m.z - c.z) < q.hz + 11; }), L = [], b = CasaCat.armar(it.t)._bb, s = it.s, ex = Math.max((b.max.x - b.min.x) * s[0], (b.max.z - b.min.z) * s[2]) / 2, te = this.T(it).donde === 'techo', al = te ? 7.5 : 2.4, n = Casas.nivelDe(Casa.id === 'original' ? 0 : te ? c.y - 0.8 : this.T(it).agua ? it.p[1] : c.y), encima = C.some(q => { const m = q.mesh.position, o = q.id && q.id !== it.id && this.it(q.id); return o && !o.es && Math.abs(m.y + q.hy - it.p[1]) < 0.08 && Math.abs(m.x - Jardin.X0 - it.p[0]) < q.hx && Math.abs(m.z - it.p[2]) < q.hz; }), /* sobre un mueble no se para */ pisos = Array.from(new Set([y0, encima ? y0 : it.p[1], Casa.id === 'original' ? 0 : n * Casa.H, (n - 1) * Casa.H]));
-    for (let i = 0; i < 16; i++) { const a = g + i * Math.PI / 8, fr = Math.cos(a - g); if (op.frente && fr < 0.3) continue; for (let d = 0.3; d < (op.max || ex + 1.35); d += 0.1) { const x = c.x + Math.sin(a) * d, z = c.z + Math.cos(a) * d; let y = null; for (const p of pisos) { if (p > c.y + 0.6 || p < c.y - al - 0.2) continue; y = this.cabe(x, z, p, C,op.radio); if (y != null) break; } if (y == null || Math.abs(y - c.y) > al || y > it.p[1] + 0.3) continue; L.push({ x, z, y, c: d - fr * (op.frente ? 0.5 : 0.25) }); break; } }
+    for (let i = 0; i < 16; i++) { const a = g + i * Math.PI / 8, fr = Math.cos(a - g); if (op.frente && fr < 0.3) continue; for (let d = 0.3; d < (op.max || ex + 1.35); d += 0.1) { const x = c.x + Math.sin(a) * d, z = c.z + Math.cos(a) * d; let y = null; for (const p of pisos) { if (p > c.y + 0.6 || p < c.y - al - 0.2) continue; y = this.cabe(x, z, p, C,op.radio); if (y != null) break; } if (y == null || Math.abs(y - c.y) > al || y > it.p[1] + 0.3) continue;
+      if (op.min && this.lejos(it, new V3(x,y,z)) < op.min) continue;
+      L.push({ x, z, y, c: d - fr * (op.frente ? 0.5 : 0.25) }); break; } }
     return L.sort((a, b2) => a.c - b2.c).slice(0, op.frente ? 5 : 12);
   },
 
@@ -98,7 +102,7 @@ const Acc = {
   // Se acerca a un objeto por donde se pueda y se voltea hacia él
   async ir(it, op) {
     op = op || {}; if (this.sentada) await this.levantar(); const c = op.p || this.centro(it), y = this.yo(), d = this.lejos(it, y), fr = Math.cos(this.hacia(y.clone().set(c.x, 0, c.z)) + Math.PI - this.giroDe(it));
-    if (d < (op.d || 0.72) && (!op.frente || fr > 0.35)) { if (!op.sinGirar) await this.voltea(this.hacia(c)); return; }
+    if (d >= (op.min || 0) && d < (op.d || 0.72) && (!op.frente || fr > 0.35)) { if (!op.sinGirar) await this.voltea(this.hacia(c)); return; }
     const M = this.lugares(it, op); if (!M.length) throw this.no('No hay lugar para pararse junto a «' + this.nom(it) + '». Deja un espacio libre' + (op.frente ? ' enfrente.' : ' a su lado.'));
     const R = this.camino(M); if (!R) { const q = this.estorbo(M); throw this.no('No encuentro por dónde pasar para llegar a «' + this.nom(it) + '»' + (q ? ': estorba «' + this.nom(q) + '».' : '.')); }
     await this.andar(R.L); if (!op.sinGirar) await this.voltea(this.hacia(op.p || (this.g(it) ? this.centro(it) : c)));
@@ -115,7 +119,7 @@ const Acc = {
   boca() { return [0, 1.47, 0.24]; },
   // Escribe en la pose dónde van las manos: lo que carga, lo que alcanza o los cubiertos
   brazos(pose) {
-    pose.inclina = this.inclina || 0;
+    pose.inclina = this.inclina || pose.inclina || 0;
     if (this.op && (this.mano.A || this.mano.B || this.inclina)) {
       const u=G.player.group.userData,m=u.model;
       if(m){m.rotation.x=m.rotation.z=m.position.y=0;if(u.ms)m.scale.copy(u.ms);}
@@ -129,7 +133,26 @@ const Acc = {
   async alcanza(f, s, dentro, k) { const m = this.mano[k || 'B'] = { p: f(), k: 0 }; await this.espera(s || 0.28, q => { m.p = f(); m.k = q; }); if (dentro) await dentro(m); await this.espera(0.22, q => { m.p = f(); m.k = 1 - q; }); this.mano[k || 'B'] = null; },
   // Abre o cierra tomando la jaladera: la mano acompaña a la puerta mientras gira
   async abrir(it, si, n) {
-    if (!!it.ab === !!si) return; await this.ir(it, { p: this.asa(it,n), frente: !this.T(it).vano && this.T(it).acc !== 'cofre' }); const m = Comida.mano(), k = m && !this.una(m) ? 'B' : 'B'; await this.alcanza(() => this.asa(it, n), 0.28, async h => { Casa.abrir(it, si); await this.espera(0.69, () => { h.p = this.asa(it, n); this.inclina = clamp((this.aLocal(h.p)[2]-.39)*1.65,0,.58); }); this.inclina=0; }, k);
+    if (!!it.ab === !!si) return;
+    const T = this.T(it), cajon = T.acc === 'cajones';
+    const min = cajon ? .36 + T.hojas[0].d[2]*it.s[2] : 0;
+    await this.ir(it, { p:this.asa(it,n), frente:!T.vano && T.acc!=='cofre', min });
+    if (cajon && si && Input.lookId==null) {
+      const cam=G.cam, p=G.player.pos, g=this.giroDe(it);
+      const delta=Math.atan2(Math.sin(cam.yaw-g),Math.cos(cam.yaw-g));
+      // Vista de tres cuartos del cajón. Cualquier gesto de cámara devuelve el control.
+      cam.detalle={x:p.x,y:p.y,z:p.z, yaw:cam.fp ? G.player.yaw+Math.PI : g+(delta<0?-1:1)*1.18,
+        pitch:cam.fp ? 1.1 : .64, altura:this.asa(it,n).y-p.y+.34};
+    }
+    await this.alcanza(() => this.asa(it,n), .28, async h => {
+      Casa.abrir(it, si);
+      await this.espera(.69, () => {
+        h.p=this.asa(it,n);
+        this.inclina=clamp((this.aLocal(h.p)[2]-.39)*1.65,0,.58);
+      });
+      this.inclina=0;
+    }, 'B');
+    if (cajon && !si) G.cam.detalle=null;
   },
   // Mueve un alimento de un lugar a otro con la mano. El dato cambia al terminar el viaje.
   async pasar(e, d, s) {
@@ -149,17 +172,19 @@ const Acc = {
   async sentar(P, op) {
     op = op || {}; const it = P.it, p = G.player, cama = P.tipo === 'cama'; if (this.sentada) await this.levantar(); if (Casa.id === 'original' && P.p.y > this.yo().y + 2.2) throw this.no('Está muy alto.');
     await this.ir(it, { p: new V3(P.p.x, P.p.y, P.p.z), d: 0.5, max: 1.9, sinGirar: 1 }); const a = p.pos.clone(), piso = a.y, y0 = p.yaw, b = new V3(P.p.x + Jardin.X0, cama ? P.p.y + 0.12 : this.altoSentada(P), P.p.z); let d = P.g - y0; d = Math.atan2(Math.sin(d), Math.cos(d));
-    if (cama) { b.x -= Math.sin(P.g) * -0.95; b.z -= Math.cos(P.g) * -0.95; } const S = { it: it.id, i: P.i, tipo: P.tipo, piso, hueco: clamp(P.p.y + 0.1 - 0.43 - piso, 0.05, 0.3), balancea: op.balancea, pose: op.pose || this.POSES[cama ? 'cama' : 'asiento'], g: P.g, base: b.clone(), op, desde: [a.x - P.p.x, a.z - P.p.z] };
+    if (cama) { b.x -= Math.sin(P.g) * -0.95; b.z -= Math.cos(P.g) * -0.95; } const S = { it: it.id, i: P.i, tipo: P.tipo, piso, hueco: clamp(P.p.y + 0.1 - 0.43 - piso, 0.05, 0.3), balancea: op.balancea, pose: op.pose || this.POSES[cama ? 'cama' : 'asiento'], g: P.g, base: b.clone(), op, desde: [a.x - Jardin.X0 - P.p.x, a.z - P.p.z] };
     await this.espera(0.3, k => { p.yaw = y0 + d * k; p.pos.lerpVectors(a, new V3(b.x + Math.sin(P.g) * (cama ? 0 : 0.18), a.y, b.z + Math.cos(P.g) * (cama ? 0 : 0.18)), k); });
-    const c = p.pos.clone(); this.sentada = S; const U = p.group.userData; U.forzar = { id: 'sienta' + it.id + P.i, pose: t => this.brazos(S.pose(t, S)) }; await this.espera(cama ? 0.6 : 0.4, k => { p.pos.lerpVectors(c, b, k); if (cama) p.group.rotation.x = -Math.PI / 2 * k; }); Sfx.whoosh(); if (op.al) op.al(S); return S;
+    const c = p.pos.clone(); this.sentada = S; if (op.agua) S.agua = true; const U = p.group.userData; U.forzar = { id: 'sienta' + it.id + P.i, pose: t => this.brazos(S.pose(t, S)) }; await this.espera(cama ? 0.6 : 0.4, k => { p.pos.lerpVectors(c, b, k); if (cama) p.group.rotation.x = -Math.PI / 2 * k; }); Sfx.whoosh(); if (op.al) op.al(S);
+    return S;
   },
   // Mientras está sentada el mueble manda: si lo movieron, ella se acomoda; si ya no está, se levanta
   quieta(dt) {
-    const S = this.sentada, p = G.player; if (!S) return; const it = this.it(S.it), P = it && this.plazas(it, S.tipo)[S.i]; if (!P) { this.pararse(); return; }
+    const S = this.sentada, p = G.player; if (!S) return;
+    const it = this.it(S.it), P = it && this.plazas(it, S.tipo)[S.i]; if (!P) { this.pararse(); return; }
     if (S.tipo === 'cama') { p.pos.set(P.p.x + Jardin.X0 + Math.sin(P.g) * 0.95, P.p.y + 0.12, P.p.z + Math.cos(P.g) * 0.95); } else p.pos.set(P.p.x + Jardin.X0, this.altoSentada(P), P.p.z); p.yaw = P.g; if (S.op.cada) S.op.cada(dt, S, P); this.mueve(dt, false);
     const m = Input.getMove(); if (!this.op && Math.hypot(m.x, m.y) > 0.5) { S.quiere = (S.quiere || 0) + dt; if (S.quiere > 0.35) this.hacer('Levantarse', () => this.levantar(), false); } else S.quiere = 0;
   },
-  lado(S) { const p = G.player, C = this.cerca(8), x = p.pos.x - Jardin.X0 - (S.tipo === 'cama' ? Math.sin(S.g) * 0.95 : 0), z = p.pos.z - (S.tipo === 'cama' ? Math.cos(S.g) * 0.95 : 0); if (S.desde) { const X = x + S.desde[0], Z = z + S.desde[1], y = this.cabe(X, Z, S.piso, C); if (y != null && Math.abs(y - S.piso) < 0.5) return new V3(X + Jardin.X0, y, Z); } for (let d = 0.45; d < 4; d += 0.15) for (let i = 0; i < 16; i++) { const a = S.g + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8 + (S.tipo === 'cama' ? Math.PI / 2 : 0), X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d, y = this.cabe(X, Z, S.piso, C); if (y != null && Math.abs(y - S.piso) < 0.5) return new V3(X + Jardin.X0, y, Z); } const q = Casas.P[Casa.id] ? Casas.llega(Casas.P[Casa.id]) : [0, 3.2]; return new V3(q[0] + Jardin.X0, Casa.id === 'original' ? 0 : 0.1, q[1]); },
+  lado(S) { const p = G.player, C = this.cerca(8), x = (S.balancea ? S.base.x : p.pos.x) - Jardin.X0 - (S.tipo === 'cama' ? Math.sin(S.g) * 0.95 : 0), z = (S.balancea ? S.base.z : p.pos.z) - (S.tipo === 'cama' ? Math.cos(S.g) * 0.95 : 0); if (S.desde) { const X = x + S.desde[0], Z = z + S.desde[1], y = this.cabe(X, Z, S.piso, C); if (y != null && Math.abs(y - S.piso) < 0.5) return new V3(X + Jardin.X0, y, Z); } for (let d = 0.45; d < 4; d += 0.15) for (let i = 0; i < 16; i++) { const a = S.g + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8 + (S.tipo === 'cama' ? Math.PI / 2 : 0), X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d, y = this.cabe(X, Z, S.piso, C); if (y != null && Math.abs(y - S.piso) < 0.5) return new V3(X + Jardin.X0, y, Z); } const q = Casas.P[Casa.id] ? Casas.llega(Casas.P[Casa.id]) : [0, 3.2]; return new V3(q[0] + Jardin.X0, Casa.id === 'original' ? 0 : 0.1, q[1]); },
   // Se levanta por un lado despejado, aunque la mesa haya cambiado de sitio
   async levantar() { const S = this.sentada, p = G.player; if (!S) return; const b = this.lado(S), a = p.pos.clone(); if (S.op.sale) S.op.sale(S); const U = p.group.userData; this.sentada = null; if (!this.op) return this.pararse(); p.guion = dt => this.guion(dt); U.forzar = null; const r = p.group.rotation.x, y = p.yaw; let d = Math.atan2(b.x - a.x, b.z - a.z) - y; d = Math.atan2(Math.sin(d), Math.cos(d)); try { await this.espera(0.42, k => { p.pos.lerpVectors(a, b, k); p.pos.y = lerp(a.y, b.y, Math.min(1, k * 1.6)); p.group.rotation.x = r * (1 - k); p.yaw = y + d * k; }); } finally { p.pos.copy(b); p.group.rotation.x = 0; } },
   pararse() { const S = this.sentada, p = G.player; if (!S) return; const b = this.lado(S); if (S.op.sale) S.op.sale(S); this.sentada = null; p.pos.copy(b); p.group.userData.forzar = null; p.group.rotation.x = 0; p.guion = null; p.vel.set(0, 0, 0); p.group.position.copy(p.pos); },
@@ -211,14 +236,28 @@ const Acc = {
     if (!this.on || Casa.editando) return []; const T = ['KeyE', 'KeyF', 'KeyQ'], B = [], pon = (o, k, cls) => B.push({ id: 'acc' + k + o.t, icon: o.i, label: o.t, key: T[k], cls: o.c || cls, fn: () => { if (o.no) { Sfx.error(); UI.toast(o.no, 2600); return; } o.f(); } });
     if (this.op) return this.op.cancelable ? [{ id: 'accNo', icon: '✋', label: this.op.para || 'Cancelar', key: 'KeyX', cls: 'red', fn: () => this.op && (this.op.alParar ? this.op.alParar() : this.cancelar()) }] : [];
     if (this.menuAb) return []; let L = [], q = null; if (this.sentada) L = this.usoSentada(); else if (this.zona) L = this.zona.op(); else { this._tq = (this._tq || 0) - 1; const c = this.cercanos(); q = c[0]; if (q) L = this.opciones(q); }
-    this.foco = q; if (L.length > 3) { L.slice(0, 2).forEach((o, i) => pon(o, i, i ? 'green' : '')); B.push({ id: 'accmas' + (q && (q.it || q.e).id), icon: '⋯', label: 'Más', key: 'KeyQ', cls: 'dark', fn: () => this.menu(q ? (q.e ? Comida.nombre(q.e) : this.nom(q.it)) : '¿Qué quieres hacer?', L) }); } else L.forEach((o, i) => pon(o, i, i ? i > 1 ? 'dark' : 'green' : ''));
-    const m = Comida.mano(); if (m && !this.sentada && !this.zona && !L.some(o => o.pone)) B.push({ id: 'accsuelta', icon: '⬇️', label: 'Dejar en el piso', key: 'KeyZ', cls: 'dark', fn: () => this.hacer('Dejar', () => this.soltarPiso()) }); return B;
+    const m = Comida.mano();
+    if (m && !this.sentada && !this.zona) {
+      const propia = this.accionEnMano(m);
+      if (propia && !L.some(o => o.t === propia.t)) L.unshift(propia);
+    }
+    this.foco = q; if (L.length > 3) { L.slice(0, 2).forEach((o, i) => pon(o, i, i ? 'green' : '')); B.push({ id: 'accmas' + (q && (q.it || q.e).id), icon: '⋯', label: 'Más', key: 'KeyQ', cls: 'dark', fn: () => this.menu(q ? (q.e ? Comida.nombre(q.e) : this.nom(q.it)) : '¿Qué quieres hacer?', L, q) }); } else L.forEach((o, i) => pon(o, i, i ? i > 1 ? 'dark' : 'green' : ''));
+    if (m && !this.sentada && !this.zona && !L.some(o => o.pone && !o.no)) B.push({ id: 'accsuelta', icon: '⬇️', label: 'Dejar en el piso', key: 'KeyZ', cls: 'dark', fn: () => this.hacer('Dejar', () => this.soltarPiso()) }); return B;
   },
   // Tocar un objeto abre todas sus acciones
   toque(x, y) {
     if (!this.on || !Jardin.dentro || Casa.editando || this.op || G.busy) return; const R = new THREE.Raycaster(); R.setFromCamera({ x: x / innerWidth * 2 - 1, y: 1 - y / innerHeight * 2 }, G.camera); const O = []; Casa.objs.forEach(g => { if (g.visible) O.push(g); }); Comida.M.forEach(g => { if (g.visible) O.push(g); });
     const hs = R.intersectObjects(O, true).filter(h => { if (!h.object.isMesh || h.object.visible === false) return false; let o = h.object; const V = G._velados; if (V && V.has(h.object) && V.get(h.object).k > 0.5) return false; while (o) { if (!o.visible) return false; o = o.parent; } return true; }); if (this.senal) { const f = this.senal; this.senal = null; return f(hs); }
-    for (const h of hs) { let o = h.object; while (o && !o.userData.com && !o.userData.casa) o = o.parent; if (!o) continue; const e = o.userData.com && Comida.f[o.userData.com], it = !e && this.it(o.userData.casa); if (!e && !it) continue; if (e && e.d.k === 'mano') continue; if (h.distance > 26) return; if (it && !this.T(it).acc && !it.fn) { if (this.T(it).recorta || this.T(it).suelo || this.T(it).tapa) return; const g = it.g && Object.values(Casa.est.items).find(z => z.fn && z.g && z.g.includes(it.g[it.g.length - 1])); if (!g) continue; const L = this.opciones({ it: g }); return this.menu(this.nom(g), L, { it: g }); } const q = e ? { e } : { it }, L = this.sentada && e ? this.usoSentada().concat(this.usoComida(e)) : this.opciones(q); if (L.length) return this.menu(e ? Comida.nombre(e) : this.nom(it), L, q); return; }
+    for (const h of hs) { let o = h.object; while (o && !o.userData.com && !o.userData.casa) o = o.parent; if (!o) continue; const e = o.userData.com && Comida.f[o.userData.com], it = !e && this.it(o.userData.casa); if (!e && !it) continue; if (e && e.d.k === 'mano') continue; if (h.distance > 26) return;
+      // Tocar la olla o el plato de un aparato debe ofrecer sus controles.
+      if (e && e.d.k === 'en') {
+        const mueble = this.it(e.d.o);
+        if (mueble && ['estufa','micro','fregadero'].includes(this.T(mueble).acc)) {
+          const foco = { it: mueble };
+          return this.menu(this.nom(mueble), this.opciones(foco), foco);
+        }
+      }
+      if (it && !this.T(it).acc && !it.fn) { if (this.T(it).recorta || this.T(it).suelo || this.T(it).tapa) return; const g = it.g && Object.values(Casa.est.items).find(z => z.fn && z.g && z.g.includes(it.g[it.g.length - 1])); if (!g) continue; const L = this.opciones({ it: g }); return this.menu(this.nom(g), L, { it: g }); } const q = e ? { e } : { it }, L = this.sentada && e ? this.usoSentada().concat(this.usoComida(e)) : this.opciones(q); if (L.length) return this.menu(e ? Comida.nombre(e) : this.nom(it), L, q); return; }
   },
   // Señalar un punto con el dedo o el ratón
   senalar(texto) { UI.toast(texto, 3200); return new Promise((ok, no) => { this.senal = hs => ok(hs); this.tareas.push({ t: 0, s: 20, tok: this.tok, ok: () => { this.senal = null; no(this.no('No elegiste ningún lugar.')); }, no: e => { this.senal = null; no(e); }, senal: 1 }); }).then(v => { this.tareas = this.tareas.filter(t => !t.senal); return v; }); },
@@ -258,9 +297,9 @@ const Acc = {
   montar() {
     this.desmontar(true); this.on = true; this.lista = null; const n = Comida.montar(); Object.values(Casa.est.items).forEach(it=>{if(it.ab)Recetas.mostrar(it,true);}); Input.onTap = (x, y) => this.toque(x, y); if (n) setTimeout(() => UI.toast('Encontré ' + n + (n > 1 ? ' cosas' : ' cosa') + ' sin su mueble: quedó en el piso', 2600), 600);
   },
-  desmontar(callado) { if (this.op) { this.corta(); if (this.op.fin) this.op.fin(false); } this.op = null; Recetas.limpiarEstantes(); this.inclina=0; this.cabeza=null; if (this.sentada && G.player) this.pararse(); if (this.zona && this.zona.sale) this.zona.sale(); this.zona = null; this.cerrarMenu(); this.senal = null; this.tareas = []; this.ruta = null; this.vuelo = null; this.mano.A = this.mano.B = null; this.cabeza = null; const p = G.player; if (p) { p.guion = null; p.group.userData.forzar = null; p.group.userData.encima = null; p.group.rotation.x = p.group.rotation.z = 0; if (this.on) G.cam.override = null; } if (this._cont) { this._cont.forEach(o => { if (o.s.parent) o.s.parent.remove(o.s); o.s.material.map.dispose(); o.s.material.dispose(); }); this._cont.clear(); } if (!callado) { Comida.desmontar(); this.on = false; if (Input.onTap) Input.onTap = null; } },
+  desmontar(callado) { G.cam.detalle=null; if (this.op) { this.corta(); if (this.op.fin) this.op.fin(false); } this.op = null; Recetas.limpiarEstantes(); this.inclina=0; this.cabeza=null; if (this.sentada && G.player) this.pararse(); if (this.zona && this.zona.sale) this.zona.sale(); this.zona = null; this.cerrarMenu(); this.senal = null; this.tareas = []; this.ruta = null; this.vuelo = null; this.mano.A = this.mano.B = null; this.cabeza = null; const p = G.player; if (p) { p.guion = null; p.group.userData.forzar = null; p.group.userData.encima = null; p.group.rotation.x = p.group.rotation.z = 0; if (this.on) G.cam.override = null; } if (this._cont) { this._cont.forEach(o => { if (o.s.parent) o.s.parent.remove(o.s); o.s.material.map.dispose(); o.s.material.dispose(); }); this._cont.clear(); } if (!callado) { Comida.desmontar(); this.on = false; if (Input.onTap) Input.onTap = null; } },
   // Al editar primero se levanta en un lugar seguro. Lo que lleva en la mano la espera.
-  pausar() { Recetas.limpiarEstantes(); if (this.op) { this.corta(); if (this.op.fin) this.op.fin(false); } this.op = null; this.inclina=0; this.cabeza=null; if (this.sentada) this.pararse(); if (this.zona && this.zona.sale) this.zona.sale(); this.zona = null; this.cerrarMenu(); this.suelta(); this.mano.A = this.mano.B = null; this.vuelo = null; Object.keys(Comida.ap).forEach(k => { const g = Casa.objs.get(k); if (g) g.userData.andando = 0; }); },
+  pausar() { G.cam.detalle=null; Recetas.limpiarEstantes(); if (this.op) { this.corta(); if (this.op.fin) this.op.fin(false); } this.op = null; this.inclina=0; this.cabeza=null; if (this.sentada) this.pararse(); if (this.zona && this.zona.sale) this.zona.sale(); this.zona = null; this.cerrarMenu(); this.suelta(); this.mano.A = this.mano.B = null; this.vuelo = null; Object.keys(Comida.ap).forEach(k => { const g = Casa.objs.get(k); if (g) g.userData.andando = 0; }); },
   reanudar() { Object.values(Casa.est.items).forEach(it=>{if(it.ab)Recetas.mostrar(it,true);}); this.lista = null; const n = Comida.huerfanos(); Object.keys(Comida.ap).forEach(k => { const a = Comida.ap[k].micro, g = Casa.objs.get(k); if (a && a.on && g) { g.userData.andando = 1; Casa.vestir(g, this.it(k)); } }); if (n) UI.toast('Dejé en el piso ' + n + (n > 1 ? ' cosas' : ' cosa') + ' de un mueble que quitaste', 2600); Casa.pronto(); },
   update(dt) {
     if (!this.on || !Casa.listo) return; const p = G.player, U = p && p.group.userData; if (!p) return; if (Jardin.dentro) { if (U.encima !== this.encima) U.encima = this.encima; } else if (U.encima) U.encima = null;

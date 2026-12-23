@@ -124,7 +124,10 @@ const Casas = {
   /* -------------------------------------------- mientras se juega */
   // Afuera se ve la casa entera; adentro se quita el techo y los pisos de arriba para no perderla de vista
   vista(dt) {
-    if (Casa.visita && Casa.visita.modo !== 'recorrer') return; if (Casa.id === 'original' || !Jardin.dentro) { Casa.afuera = false; return; } const p = G.player; if (!p || Casa.editando) return; this._cu = this.cuartos(); const x = p.pos.x - Jardin.X0; const za = typeof Acc !== 'undefined' && Acc.zona && Acc.it(Acc.zona.it); let n = this.nivelDe(za ? za.p[1] : p.pos.y); if (n < 0 && !this.dentro(x, p.pos.z, -1)) n = 0;
+    if (Casa.visita && Casa.visita.modo !== 'recorrer') return; if (Casa.id === 'original' || !Jardin.dentro) { Casa.afuera = false; return; } const p = G.player; if (!p || Casa.editando) return; this._cu = this.cuartos(); const x = p.pos.x - Jardin.X0; // Al plegar las piernas el origen del avatar puede quedar debajo del suelo.
+    const uso = typeof Acc !== 'undefined' && (Acc.zona || Acc.sentada);
+    const mueble = uso && Acc.it(uso.it);
+    let n = this.nivelDe(mueble ? mueble.p[1] : p.pos.y); if (n < 0 && !this.dentro(x, p.pos.z, -1)) n = 0;
     const bajo = this.dentro(x, p.pos.z, n) || this._cu.some(c => c.f > n && x > c.r[0] && x < c.r[2] && p.pos.z > c.r[1] && p.pos.z < c.r[3]); Casa.afuera = !bajo; if (G.cam.fp || !bajo) Casa.mostrar(null, true); else Casa.mostrar(n, false); G.cam.dist = lerp(G.cam.dist, bajo ? 7 : 10, 1 - Math.exp(-dt * 3));
   },
   aparecer() { const P = this.P[Casa.id], q = P ? this.llega(P) : [0, 3.2]; G.teleport(Jardin.X0 + q[0], P ? (P.suelo != null ? P.suelo : -0.2) + 0.3 : 0.3, q[1]); G.player.yaw = Math.PI; G.player.checkpoint.set(Jardin.X0 + q[0], 0.3, q[1]); G.cam.yaw = 0; G.cam.pitch = 0.3; G.cam.dist = P ? 10 : 7; G.cam.zoom = 1; },
