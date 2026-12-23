@@ -89,6 +89,7 @@ const Admin = {
     }
     else if (cmd === 'nieve-borrar') { Nieve.S.munecos = []; Save.commit(); this.estado(); this.rehacerLobby(); UI.toast('🧹 Muñecos quitados', 1400); }
     else if (cmd === 'caida') { this.close(); UI.hide('ov-start'); Sfx.init(); Caida.desdeAdmin(); }
+    else if (cmd === 'reencuentro') { this.close(); UI.hide('ov-start'); Sfx.init(); Reencuentro.desdeAdmin(); }
     else if (cmd === 'close') this.close();
   }
 };

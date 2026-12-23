@@ -460,7 +460,7 @@ const Ep1 = {
     const T = this.STAIRS, len = T.z1 - T.z0, yAt = z => (z - T.z0) / len * T.h, E = CONFIG.ESCALERAS || {};
     const S = this.stairsGrp = new THREE.Group(); G.scene.add(S);
     // Después de La caída quedan peor: un hueco enorme donde cayó ella y escombros abajo
-    const peor = typeof Caida !== "undefined" && Caida.vista(), H = peor ? Caida.HUECO : null;
+    const peor = typeof Caida !== "undefined" && Caida.quedo(), H = peor ? Caida.HUECO : null;
     let seed = 31; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     // Nadie pasa: un bloque invisible ocupa todo el largo de las escaleras
     G.addBox(T.x, 30, (T.z0 + T.z1) / 2, T.w + 0.6, 64, len, 0, { material: new THREE.MeshBasicMaterial({ visible: false }) });

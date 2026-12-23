@@ -25,6 +25,8 @@ const Caida = {
   mem: { escaleras: '0', vista: false },
 
   vista() { if (this.prueba) return this.mem.vista; try { return localStorage.getItem(this.CLAVE) === '1'; } catch (e) { return false; } },
+  // ¿Las escaleras ya quedaron como después de La caída? (También si abrió el cofre y por algo no alcanzó a verla)
+  quedo() { return this.vista() || (!this.prueba && !this.activa && !!Save.data.ep1.chestOpened); },
   marcar() {
     if (this.prueba) { this.mem.vista = true; this.mem.escaleras = '1'; return; }
     try { localStorage.setItem(this.CLAVE, '1'); localStorage.setItem('aventura_escaleras', '1'); } catch (e) { }

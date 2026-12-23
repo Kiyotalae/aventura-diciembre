@@ -30,7 +30,7 @@ const GatoRugby = {
     Object.keys(mats.materialsInfo).forEach(n => {
       const info = mats.materialsInfo[n], mt = mats.materials[n]; if (!mt) return;
       const kd = (info.kd || [1, 1, 1]).map(v => Math.round(Math.min(1, Math.max(0, v)) * 255));
-      const nuevo = mat(0xffffff, { side: THREE.DoubleSide });
+      const nuevo = mat(0xffffff, { side: THREE.DoubleSide }); nuevo.userData.k = (info.map_kd || '') + '|' + kd;
       o.traverse(m => { if (m.isMesh && m.material === mt) m.material = nuevo; });
       if (!info.map_kd) { nuevo.color.setRGB(kd[0] / 255, kd[1] / 255, kd[2] / 255); return; }
       trabajos.push(new Promise(ok => { const im = new Image(); im.onload = () => {
@@ -41,8 +41,25 @@ const GatoRugby = {
     await Promise.all(trabajos);
     // Que no se borren al cambiar de escena (la plantilla se reutiliza)
     o.traverse(m => { if (m.isMesh) m.material._keep = true; });
-    this.plantilla = o; return o;
+    this.unir(o); this.plantilla = o; return o;
   },
+  // Une las 15 piezas en una sola malla con esqueleto (un gato = un dibujo) y sus texturas en una imagen
+  unir(o) {
+    const bb = new THREE.Box3().setFromObject(o), y0 = bb.min.y, L = [], celdas = new Map(), huesos = Object.values(this.PIEZAS);
+    o.traverse(m => { if (m.isMesh) { L.push(m); if (!celdas.has(m.material.userData.k)) celdas.set(m.material.userData.k, { i: celdas.size, M: m.material }); } });
+    const n = celdas.size, T = n > 4 ? 512 : 1024, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = T * n; c.height = T;
+    celdas.forEach(({ i, M }) => { if (M.map) x.drawImage(M.map.image, i * T, 0, T, T); else { x.fillStyle = '#' + M.color.getHexString(); x.fillRect(i * T, 0, T, T); } });
+    const p = [], q = [], u = [], si = [], sw = [];
+    L.forEach(m => {
+      const e = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, a = e.attributes, h = Math.max(0, huesos.indexOf(this.PIEZAS[m.name] || 'torso')), i = celdas.get(m.material.userData.k).i;
+      for (let k = 0; k < a.position.count; k++) { p.push(a.position.getX(k), a.position.getY(k) - y0, a.position.getZ(k)); q.push(a.normal.getX(k), a.normal.getY(k), a.normal.getZ(k)); u.push((i + clamp(a.uv.getX(k), 0.002, 0.998)) / n, clamp(a.uv.getY(k), 0.002, 0.998)); si.push(h, 0, 0, 0); sw.push(1, 0, 0, 0); }
+    });
+    const g = new THREE.BufferGeometry(); [['position', p, 3], ['normal', q, 3], ['uv', u, 2], ['skinWeight', sw, 4]].forEach(([k, a, s]) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, s))); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+    const t = new THREE.CanvasTexture(c); t._keep = true; t.anisotropy = 4; const M = mat(0xffffff, { map: t, side: THREE.DoubleSide, skinning: true }); M._keep = true;
+    this.piel = { g, M, huesos, alto: bb.max.y - bb.min.y };
+  },
+  // Suelta la memoria de los esqueletos de la escena anterior
+  limpiar() { (this._esq || []).forEach(e => e.dispose()); this._esq = []; },
 
   /* ----------------------------------------------------- esqueleto */
   PIEZAS: {
@@ -63,10 +80,10 @@ const GatoRugby = {
     musloD: 'raiz', piernaD: 'musloD', pieD: 'piernaD', musloI: 'raiz', piernaI: 'musloI', pieI: 'piernaI' },
 
   // Gato listo: tipo 'martillo' | 'caja' | 'llave' | 'piloto'. Mira hacia +Z (como ella con yaw 0).
-  crear(tipo) {
+  // casco: color del casco (sin él, amarillo; null, sin casco). junta: quien sepa unir piezas en una malla (Campamento)
+  crear(tipo, casco, junta) {
     if (!this.plantilla) return null;
-    const ART = this.ART, PADRE = this.PADRE, o = this.plantilla.clone(true);
-    const bb = new THREE.Box3().setFromObject(o), y0 = bb.min.y;
+    const ART = this.ART, PADRE = this.PADRE, piel = this.piel;
     const raizGrupo = new THREE.Group(), huesos = {};
     const hueso = n => {
       if (huesos[n]) return huesos[n];
@@ -76,13 +93,10 @@ const GatoRugby = {
       return g;
     };
     hueso('raiz');
-    const mallas = []; o.traverse(m => { if (m.isMesh) mallas.push(m); });
-    mallas.forEach(m => {
-      const nombre = this.PIEZAS[m.name] || 'torso', h = hueso(nombre), a = ART[nombre];
-      m.geometry = m.geometry.clone(); m.geometry.translate(-a[0], -a[1] - y0, -a[2]);
-      m.position.set(0, 0, 0); h.add(m);
-    });
-    const escala = this.ALTO / (bb.max.y - bb.min.y);
+    // Todos los gatos comparten malla y textura; cada quien trae su esqueleto
+    const cuero = new THREE.SkinnedMesh(piel.g, piel.M), esq = new THREE.Skeleton(piel.huesos.map(hueso), piel.huesos.map(n => new THREE.Matrix4().makeTranslation(-ART[n][0], -ART[n][1], -ART[n][2])));
+    raizGrupo.add(cuero); cuero.bind(esq, new THREE.Matrix4()); cuero.raycast = () => { }; (this._esq || (this._esq = [])).push(esq);
+    const escala = this.ALTO / piel.alto;
     const g = new THREE.Group(), giro = new THREE.Group(), cuerpo = new THREE.Group();
     raizGrupo.scale.setScalar(escala); cuerpo.add(raizGrupo); giro.add(cuerpo); giro.rotation.y = Math.PI; g.add(giro);
     if (tipo !== 'piloto') {
@@ -90,13 +104,13 @@ const GatoRugby = {
       sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; g.add(sh);
     }
     g.userData = { h: huesos, w: Math.random() * 6, w0: Math.random() * 9, cuerpo, escala, tipo, k: 0, ciclo: Math.random() };
-    this.equipar(g, tipo);
+    this.equipar(g, tipo, casco, junta);
     return g;
   },
 
   /* ------------------------------------------------------ accesorios */
-  casco() {
-    const g = new THREE.Group(), amarillo = mat(0xffc21a, { emissive: 0x2a1c00 }), borde = mat(0xf2ae00, { emissive: 0x201400 });
+  casco(color) {
+    const g = new THREE.Group(), amarillo = mat(color || 0xffc21a, { emissive: 0x2a1c00 }), borde = mat(color ? new THREE.Color(color).multiplyScalar(0.88) : 0xf2ae00, { emissive: 0x201400 });
     const perfil = []; for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI / 2; perfil.push(new THREE.Vector2(Math.cos(a) * 0.58, Math.sin(a) * 0.5)); }
     g.add(new THREE.Mesh(new THREE.LatheGeometry(perfil, 24), amarillo));
     const ala = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.68, 0.05, 28), borde); ala.position.y = 0.01; g.add(ala);
@@ -141,9 +155,10 @@ const GatoRugby = {
     return new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.05), new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }));
   },
   tabla() { return box(0.42, 0.12, 2.6, 0xb98a55); },
-  equipar(g, tipo) {
+  equipar(g, tipo, casco, junta) {
     const U = g.userData, H = U.h;
-    if (tipo !== 'piloto') { const c = this.casco(); c.position.set(0, 0.59, 0.01); c.rotation.x = -0.08; H.cabeza.add(c); }
+    if (junta) { if (casco !== null) { const c = junta.casquito(casco); c.position.set(0, 0.59, 0.01); c.rotation.x = -0.08; H.cabeza.add(c); } }
+    else if (tipo !== 'piloto') { const c = this.casco(); c.position.set(0, 0.59, 0.01); c.rotation.x = -0.08; H.cabeza.add(c); }
     else { const c = this.casco(); c.position.set(0, 0.59, 0.01); H.cabeza.add(c); }
     if (tipo === 'martillo') { const m = this.martillo(); m.position.set(0, -0.12, -0.06); m.rotation.x = -Math.PI / 2; H.manoD.add(m); U.herr = m; }
     else if (tipo === 'caja') { const k = this.caja(); k.position.set(0, -0.12, -0.04); k.rotation.y = Math.PI / 2; H.manoD.add(k); U.herr = k; }
@@ -187,7 +202,7 @@ const GatoRugby = {
     if (U.mz > 0) HM.forEach((h, i) => { const a = U.prev || (U.prev = []); (a[i] || (a[i] = new THREE.Vector3())).set(h.rotation.x, h.rotation.y, h.rotation.z); });
     let salto = 0, cabX = null, cabY = null;
     // Piernas
-    if (acc === 'piloto') {
+    if (acc === 'piloto' || U.sentado) {
       H.musloD.rotation.x = H.musloI.rotation.x = 1.45; H.piernaD.rotation.x = H.piernaI.rotation.x = -1.35; H.pieD.rotation.x = H.pieI.rotation.x = 0;
     } else {
       H.musloD.rotation.x = s * 0.62 * k; H.musloI.rotation.x = -s * 0.62 * k;
@@ -252,6 +267,9 @@ const GatoRugby = {
       BI.set(1.0, 0, 0); AI.set(0.2, 0, 0); BD.set(1.0, 0, 0); AD.set(0.2, 0, 0); torsoX = 0.6; bajar = 0.18;
     } else if (acc === 'piloto') {
       BI.set(0.95, 0, 0.1); AI.set(0.35, 0, 0); BD.set(0.95 + Math.sin(t * 1.3) * 0.08, 0, -0.1); AD.set(0.35, 0, 0);
+    } else if (typeof Campamento !== 'undefined' && Campamento.POSES[acc]) {
+      const r = Campamento.POSES[acc]({ BI, AI, BD, AD, MD, t, k });
+      cabX = r.x; cabY = r.y; if (r.tor != null) torsoX = r.tor; if (r.salto) salto = r.salto;
     } else if (U.tipo === 'martillo') {
       BD.set(lerp(BD.x, 1.35 - s * 0.08 * k, Math.min(1, dt * 10)), 0, 0); AD.set(0.15, 0, 0);
     } else if (U.tipo === 'caja') {

@@ -18,10 +18,11 @@ const Cuadrilla = {
   CAE: { x: -12.3, z: 12.9 },                  // donde se zafa el escalón
 
   montar(T, padre) {
-    this.desmontar(); this.escena = G.scene; this.T = T;
+    this.desmontar(); GatoRugby.limpiar(); this.escena = G.scene; this.T = T;
     const P = this.padre = new THREE.Group(); padre.add(P);
     // Las luces se crean de una vez (agregarlas después trabaría el juego un instante)
     this.foco = new THREE.PointLight(0xffd9a0, 0, 13); this.foco.position.set(-11.6, 3.2, 11.8); P.add(this.foco);
+    if (typeof Campamento !== 'undefined') { Campamento.desmontar(); Campamento.luces(P); }
     GatoRugby.cargar().then(() => { if (G.scene === this.escena && this.padre === P && G.modeName === 'lobby') this.armar(); }).catch(() => { });
   },
   desmontar() {
@@ -92,6 +93,7 @@ const Cuadrilla = {
     this.espera = 2.5; this.primera = true; this.bolsa = []; this.saludoT = 6; this.rotT = 0;
     if (GuatemalaWorldSync.sombras) P.traverse(o => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
     this.on = true;
+    if (typeof Campamento !== 'undefined') Campamento.armar(P);
   },
   brillo(color, s) { const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: GatoRugby.texBrillo(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); b.scale.setScalar(s); return b; },
   // Cono de luz: la punta en el origen, se abre hacia +Z
@@ -324,14 +326,14 @@ const Cuadrilla = {
 
   /* ------------------------------------------------------ cada cuadro */
   update(dt) {
-    if (!this.on || G.scene !== this.escena || Caida.activa) { if (this.tl) this.tl.pause(); return; }
+    if (!this.on || G.scene !== this.escena || Caida.activa) { if (this.tl) this.tl.pause(); if (typeof Campamento !== 'undefined') Campamento.update(dt, 0); return; }
     if (this.tl && this.tl.paused()) this.tl.resume();
     const p = G.player.pos, O = this.OBRA, dist = Math.hypot(p.x - O.x, p.z - O.z), cerca = dist < 34, t = G.time, W = GuatemalaWorldSync;
     const noche = W.s ? clamp(W.s.faroles, 0, 1) : 0;
 
     // Escenas: solo si ella anda por ahí (y no está en una ventana)
     this.saludoT -= dt;
-    if (!this.acto && !G.busy) {
+    if (!this.acto && !G.busy && !Reencuentro.pendiente()) {
       this.espera -= dt;
       if (dist < 7.5 && this.saludoT <= 0 && !this.primera) { this.saludoT = 55; this.espera = Math.max(this.espera, 2); this.empezar('saluda'); }
       else if (dist < 27 && this.espera <= 0) this.empezar(this.elegir());
@@ -369,10 +371,9 @@ const Cuadrilla = {
       if (Math.abs(vt) > 2 && Math.random() < dt * 9) this.polvo(x - Math.sign(vt) * 2, 0.15, 8.4, 1, 0.6);
     } else this._tx = null;
 
-    if (cerca || this.acto) {
-      this.gatos.forEach(q => this.gato(q, dt, t, cerca));
-      this.efectos(dt, t);
-    }
+    if (cerca || this.acto) this.gatos.forEach(q => this.gato(q, dt, t, cerca));
+    if (cerca || this.acto || this.globos.length) this.efectos(dt, t);
+    if (typeof Campamento !== 'undefined') Campamento.update(dt, noche);
 
     // Luces: reflectores de noche, foquitos que parpadean y la linterna siguiendo al escalón
     const pr = 0.25 + noche * 0.75;
